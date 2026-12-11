@@ -1,0 +1,495 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  real,
+  serial,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import type { RightsCheck } from "@folio/shared";
+
+/*
+ * The 14 core tables from the spec, the two submission tables, and the tables auth and the import
+ * pipeline need (oauth_accounts, sessions, auth_tokens, genres, import_jobs).
+ * Column names are snake_case in the database (drizzle `casing: "snake_case"`).
+ */
+
+const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
+const updatedAt = () =>
+  timestamp({ withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date());
+
+// ─── Enums ──────────────────────────────────────────────────────────────────
+
+export const planEnum = pgEnum("plan", ["free", "premium"]);
+export const roleEnum = pgEnum("role", ["reader", "admin"]);
+export const authTokenTypeEnum = pgEnum("auth_token_type", ["verify_email", "reset_password"]);
+export const bookSourceEnum = pgEnum("book_source", [
+  "standard_ebooks",
+  "gutenberg",
+  "wikisource",
+  "open_license",
+  "author",
+  "submission",
+]);
+export const bookStatusEnum = pgEnum("book_status", ["draft", "published", "unpublished", "taken_down"]);
+export const summaryLengthEnum = pgEnum("summary_length", ["short", "long", "chapter"]);
+export const reviewStatusEnum = pgEnum("review_status", ["draft", "in_review", "published", "rejected"]);
+export const shelfEnum = pgEnum("shelf", ["reading", "want", "finished", "abandoned"]);
+export const modeEnum = pgEnum("reading_mode", ["read", "listen"]);
+export const importStatusEnum = pgEnum("import_status", ["queued", "running", "done", "failed"]);
+export const rightsTypeEnum = pgEnum("rights_type", ["author", "public_domain", "open_license"]);
+export const submissionStatusEnum = pgEnum("submission_status", [
+  "submitted",
+  "checking",
+  "in_review",
+  "changes_requested",
+  "approved",
+  "rejected",
+]);
+export const reportStatusEnum = pgEnum("report_status", ["open", "actioned", "dismissed"]);
+
+// ─── Accounts ───────────────────────────────────────────────────────────────
+
+export const users = pgTable(
+  "users",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    /** Always stored lower-case. */
+    email: text().notNull(),
+    emailVerifiedAt: timestamp({ withTimezone: true }),
+    /** null for Google-only accounts. scrypt hash. */
+    passwordHash: text(),
+    username: text(),
+    avatarUrl: text(),
+    bio: text(),
+    plan: planEnum().notNull().default("free"),
+    role: roleEnum().notNull().default("reader"),
+    timezone: text().notNull().default("Asia/Kolkata"),
+    favouriteGenreIds: integer().array().notNull().default(sql`'{}'::integer[]`),
+    dailyGoalMinutes: smallint(),
+    isProfilePublic: boolean().notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("users_email_key").on(t.email), uniqueIndex("users_username_key").on(sql`lower(${t.username})`)],
+);
+
+export const oauthAccounts = pgTable(
+  "oauth_accounts",
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: text().notNull(),
+    providerAccountId: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.provider, t.providerAccountId] }), index().on(t.userId)],
+);
+
+/** A signed-in device. The cookie or bearer token holds a random value; only its SHA-256 is stored. */
+export const sessions = pgTable(
+  "sessions",
+  {
+    idHash: text().primaryKey(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    userAgent: text(),
+    createdAt: createdAt(),
+    lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index().on(t.userId)],
+);
+
+/** One-time tokens for email verification and password reset. Only the SHA-256 is stored. */
+export const authTokens = pgTable(
+  "auth_tokens",
+  {
+    tokenHash: text().primaryKey(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: authTokenTypeEnum().notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    usedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.userId, t.type)],
+);
+
+// ─── Library ────────────────────────────────────────────────────────────────
+
+export const authors = pgTable(
+  "authors",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    slug: text().notNull(),
+    bio: text(),
+    birthYear: smallint(),
+    deathYear: smallint(),
+    /** Where the death year came from (source metadata, Open Library, admin). */
+    deathYearSource: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("authors_slug_key").on(t.slug)],
+);
+
+export const genres = pgTable(
+  "genres",
+  {
+    id: serial().primaryKey(),
+    name: text().notNull(),
+    slug: text().notNull(),
+  },
+  (t) => [uniqueIndex("genres_slug_key").on(t.slug)],
+);
+
+export const books = pgTable(
+  "books",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    slug: text().notNull(),
+    title: text().notNull(),
+    subtitle: text(),
+    authorId: uuid()
+      .notNull()
+      .references(() => authors.id),
+    translatorName: text(),
+    translatorDeathYear: smallint(),
+    description: text(),
+    coverUrl: text(),
+    language: text().notNull().default("en"),
+    genreIds: integer().array().notNull().default(sql`'{}'::integer[]`),
+    /** Subjects as the source lists them, kept for search and later genre mapping. */
+    subjects: text().array().notNull().default(sql`'{}'::text[]`),
+    wordCount: integer().notNull().default(0),
+    readingMinutes: integer().notNull().default(0),
+    chapterCount: smallint().notNull().default(0),
+    publicationYear: smallint(),
+    source: bookSourceEnum().notNull(),
+    /** The source's own id (Gutenberg ebook number, Standard Ebooks path). */
+    sourceId: text().notNull(),
+    sourceUrl: text(),
+    /** SPDX-style id, e.g. "CC0-1.0", or "public-domain". Required: every book records its license. */
+    license: text().notNull(),
+    licenseUrl: text(),
+    isPublicDomain: boolean().notNull().default(false),
+    /** The source vouches the text is public domain in the US (Standard Ebooks; Gutenberg rights field). */
+    sourceSaysUsPublicDomain: boolean().notNull().default(false),
+    rightsCheck: jsonb().$type<RightsCheck>(),
+    rightsNotes: text(),
+    /** Private storage key of the original file. */
+    originalFileKey: text(),
+    status: bookStatusEnum().notNull().default("draft"),
+    publishedAt: timestamp({ withTimezone: true }),
+    /** Set for books that came in through a user submission ("Added by"). */
+    addedByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("books_slug_key").on(t.slug),
+    uniqueIndex("books_source_key").on(t.source, t.sourceId),
+    index().on(t.authorId),
+    index().on(t.status),
+    index("books_genre_ids_idx").using("gin", t.genreIds),
+  ],
+);
+
+export const chapters = pgTable(
+  "chapters",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: "cascade" }),
+    number: smallint().notNull(),
+    title: text().notNull(),
+    /** Public URL of the chapter's sanitized HTML. */
+    textUrl: text().notNull(),
+    wordCount: integer().notNull().default(0),
+  },
+  (t) => [uniqueIndex("chapters_book_number_key").on(t.bookId, t.number)],
+);
+
+export const audioTracks = pgTable(
+  "audio_tracks",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    chapterId: uuid()
+      .notNull()
+      .references(() => chapters.id, { onDelete: "cascade" }),
+    voiceId: text().notNull(),
+    audioUrl: text().notNull(),
+    durationSec: real().notNull(),
+    /** Sentence timings for read-along highlighting. */
+    timestampsUrl: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("audio_tracks_chapter_voice_key").on(t.chapterId, t.voiceId)],
+);
+
+export const summaries = pgTable(
+  "summaries",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: "cascade" }),
+    /** Set only for chapter summaries. */
+    chapterId: uuid().references(() => chapters.id, { onDelete: "cascade" }),
+    length: summaryLengthEnum().notNull(),
+    text: text().notNull(),
+    audioUrl: text(),
+    status: reviewStatusEnum().notNull().default("draft"),
+    reviewedByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.bookId, t.length)],
+);
+
+// ─── Reading activity ───────────────────────────────────────────────────────
+
+export const userBooks = pgTable(
+  "user_books",
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: "cascade" }),
+    shelf: shelfEnum().notNull().default("reading"),
+    progressPercent: real().notNull().default(0),
+    lastChapter: smallint(),
+    /** Position inside the chapter: character offset when reading, seconds when listening. */
+    lastPosition: real(),
+    lastMode: modeEnum().notNull().default("read"),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.bookId] }),
+    index().on(t.userId, t.shelf),
+    check("user_books_progress_range", sql`${t.progressPercent} between 0 and 100`),
+  ],
+);
+
+export const readingSessions = pgTable(
+  "reading_sessions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: "cascade" }),
+    mode: modeEnum().notNull(),
+    startedAt: timestamp({ withTimezone: true }).notNull(),
+    endedAt: timestamp({ withTimezone: true }).notNull(),
+    minutes: real().notNull(),
+    pages: real().notNull().default(0),
+  },
+  (t) => [index().on(t.userId, t.startedAt)],
+);
+
+export const streaks = pgTable("streaks", {
+  userId: uuid()
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  current: integer().notNull().default(0),
+  longest: integer().notNull().default(0),
+  lastActiveDate: date(),
+  freezesLeft: smallint().notNull().default(0),
+});
+
+export const highlights = pgTable(
+  "highlights",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: "cascade" }),
+    chapterId: uuid()
+      .notNull()
+      .references(() => chapters.id, { onDelete: "cascade" }),
+    start: integer().notNull(),
+    end: integer().notNull(),
+    color: text().notNull().default("grey"),
+    note: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.userId, t.bookId)],
+);
+
+export const bookmarks = pgTable(
+  "bookmarks",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: "cascade" }),
+    chapterId: uuid()
+      .notNull()
+      .references(() => chapters.id, { onDelete: "cascade" }),
+    position: integer().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.userId, t.bookId)],
+);
+
+export const reviews = pgTable(
+  "reviews",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: "cascade" }),
+    rating: smallint().notNull(),
+    text: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("reviews_user_book_key").on(t.userId, t.bookId), check("reviews_rating_range", sql`${t.rating} between 1 and 5`)],
+);
+
+export const follows = pgTable(
+  "follows",
+  {
+    followerId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    followingId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.followerId, t.followingId] }),
+    index().on(t.followingId),
+    check("follows_not_self", sql`${t.followerId} <> ${t.followingId}`),
+  ],
+);
+
+export const goals = pgTable(
+  "goals",
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    year: smallint().notNull(),
+    targetBooks: smallint().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.year] })],
+);
+
+// ─── Submissions and reports ────────────────────────────────────────────────
+
+export const bookSubmissions = pgTable(
+  "book_submissions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Private storage key. Never public. */
+    fileUrl: text().notNull(),
+    title: text().notNull(),
+    author: text().notNull(),
+    language: text().notNull().default("en"),
+    genreIds: integer().array().notNull().default(sql`'{}'::integer[]`),
+    description: text(),
+    coverUrl: text(),
+    rightsType: rightsTypeEnum().notNull(),
+    rightsDetails: jsonb().notNull().$type<Record<string, unknown>>(),
+    status: submissionStatusEnum().notNull().default("submitted"),
+    checkResults: jsonb().$type<Record<string, unknown>>(),
+    reviewerId: uuid().references(() => users.id, { onDelete: "set null" }),
+    rejectReason: text(),
+    bookId: uuid().references(() => books.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.userId), index().on(t.status)],
+);
+
+export const bookReports = pgTable(
+  "book_reports",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** null when reported by someone without an account (rights holders). */
+    userId: uuid().references(() => users.id, { onDelete: "set null" }),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: "cascade" }),
+    reason: text().notNull(),
+    details: text(),
+    contactEmail: text(),
+    status: reportStatusEnum().notNull().default("open"),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.status)],
+);
+
+// ─── Operations ─────────────────────────────────────────────────────────────
+
+export interface ImportLogEntry {
+  at: string;
+  level: "info" | "warn" | "error";
+  message: string;
+}
+
+export const importJobs = pgTable(
+  "import_jobs",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    source: bookSourceEnum().notNull(),
+    /** The URL or id the admin gave. */
+    sourceRef: text().notNull(),
+    status: importStatusEnum().notNull().default("queued"),
+    bookId: uuid().references(() => books.id, { onDelete: "set null" }),
+    error: text(),
+    log: jsonb().$type<ImportLogEntry[]>().notNull().default([]),
+    createdByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.createdAt)],
+);
+
+export type User = typeof users.$inferSelect;
+export type Book = typeof books.$inferSelect;
+export type NewBook = typeof books.$inferInsert;
+export type Author = typeof authors.$inferSelect;
+export type Chapter = typeof chapters.$inferSelect;
+export type ImportJob = typeof importJobs.$inferSelect;
+export type Genre = typeof genres.$inferSelect;

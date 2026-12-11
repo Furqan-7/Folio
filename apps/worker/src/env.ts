@@ -1,0 +1,37 @@
+import { z } from "zod";
+
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  DATABASE_URL: z.string().min(1),
+  REDIS_URL: z.string().default("redis://localhost:6379"),
+  STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+  PUBLIC_FILES_URL: z.string().default("http://localhost:3000/api/files"),
+  LOCAL_STORAGE_DIR: z.string().optional().transform((v) => v || undefined),
+  S3_PUBLIC_BUCKET: z.string().optional(),
+  S3_PRIVATE_BUCKET: z.string().optional(),
+  S3_REGION: z.string().optional(),
+  S3_ENDPOINT: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  GUTENBERG_MIRROR_URL: z
+    .url()
+    .default("https://mirrors.ocf.berkeley.edu/gutenberg")
+    .refine((u) => !/(^|\.)gutenberg\.org$/i.test(new URL(u).hostname), {
+      message: "Use a Gutenberg mirror, not gutenberg.org (their robot policy).",
+    }),
+  IMPORT_USER_AGENT: z.string().default("FolioImporter/0.1"),
+  OPEN_LIBRARY_LOOKUP: z
+    .enum(["true", "false", "1", "0", ""])
+    .default("true")
+    .transform((v) => v !== "false" && v !== "0"),
+});
+
+export type Env = z.infer<typeof schema>;
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const parsed = schema.safeParse(source);
+  if (!parsed.success) {
+    throw new Error(`Invalid environment:\n${parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`).join("\n")}`);
+  }
+  return parsed.data;
+}
