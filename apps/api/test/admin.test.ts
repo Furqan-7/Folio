@@ -161,4 +161,19 @@ describe("imports", () => {
     });
     expect(res.statusCode).toBe(400);
   });
+
+  it("marks the job failed, not stuck in the queue, when Redis is down, and retries once it is back", async () => {
+    t.queueState.down = true;
+    const res = await t.app.inject({ method: "POST", url: "/admin/imports", headers: { cookie: admin }, payload: { source: "gutenberg", id: 1661 } });
+    t.queueState.down = false;
+    expect(res.statusCode).toBe(503);
+    const list = (await t.app.inject({ method: "GET", url: "/admin/imports", headers: { cookie: admin } })).json().imports;
+    const job = list.find((j: { sourceRef: string }) => j.sourceRef === "1661");
+    expect(job.status).toBe("failed");
+    expect(job.error).toMatch(/job queue/);
+    const retry = await t.app.inject({ method: "POST", url: `/admin/imports/${job.id}/retry`, headers: { cookie: admin } });
+    expect(retry.statusCode).toBe(200);
+    expect(retry.json().import.status).toBe("queued");
+    expect(t.enqueued).toContain(job.id);
+  });
 });

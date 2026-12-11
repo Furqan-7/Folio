@@ -19,6 +19,7 @@
     "@folio/storage": "workspace:*",
     "bullmq": "^6.7.13",
     "fastify": "^5.12.9",
+    "ioredis": "^5.11.1",
     "nodemailer": "^10.6.6",
     "zod": "^4.6.7"
   },

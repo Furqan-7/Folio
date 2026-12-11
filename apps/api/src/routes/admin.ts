@@ -184,6 +184,21 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
 
   // ─── Imports ──────────────────────────────────────────────────────────────
 
+  /** Hands a job to the worker. If the queue is down, the job is marked failed (so it can be retried) instead of sitting in "queued" forever. */
+  async function enqueueOrFail(id: string, log: ImportLogEntry[]) {
+    try {
+      await queue.enqueueImport({ importJobId: id });
+    } catch (err) {
+      app.log.error({ err }, "Could not queue import");
+      const error = "Couldn't reach the job queue (Redis). Check it is running, then retry.";
+      await db
+        .update(importJobs)
+        .set({ status: "failed", error, log: [...log, { at: new Date().toISOString(), level: "error", message: error }] })
+        .where(eq(importJobs.id, id));
+      throw new HttpError(503, error);
+    }
+  }
+
   app.get("/imports", async () => {
     const rows = await db
       .select({
@@ -233,7 +248,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       .insert(importJobs)
       .values({ source: input.source, sourceRef, createdByUserId: admin.id, log })
       .returning();
-    await queue.enqueueImport({ importJobId: job!.id });
+    await enqueueOrFail(job!.id, log);
     return reply.code(201).send({ import: job });
   });
 
@@ -251,7 +266,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       })
       .where(eq(importJobs.id, id))
       .returning();
-    await queue.enqueueImport({ importJobId: id });
+    await enqueueOrFail(id, updated!.log);
     return { import: updated };
   });
 };

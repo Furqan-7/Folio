@@ -34,8 +34,10 @@ export async function setup() {
   });
   const mailer = memoryMailer();
   const enqueued: string[] = [];
+  const queueState = { down: false };
   const queue: JobQueue = {
     async enqueueImport(d) {
+      if (queueState.down) throw new Error("connect ECONNREFUSED 127.0.0.1:6379");
       enqueued.push(d.importJobId);
     },
     async close() {},
@@ -47,6 +49,7 @@ export async function setup() {
     db,
     mailer,
     enqueued,
+    queueState,
     async teardown() {
       await app.close();
       await client.end();

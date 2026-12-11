@@ -16,6 +16,7 @@
     "@folio/storage": "workspace:*",
     "bullmq": "^6.7.13",
     "fast-xml-parser": "^5.12.1",
+    "ioredis": "^5.11.1",
     "jszip": "^3.10.2",
     "node-html-parser": "^9.0.18",
     "sanitize-html": "^2.18.2",
