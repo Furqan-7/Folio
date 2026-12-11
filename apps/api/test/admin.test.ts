@@ -124,6 +124,10 @@ describe("covers", () => {
     const served = await t.app.inject({ method: "GET", url: coverUrl.replace("http://localhost:3000/api", "") });
     expect(served.statusCode).toBe(200);
     expect(served.headers["content-type"]).toBe("image/png");
+    const part = await t.app.inject({ method: "GET", url: coverUrl.replace("http://localhost:3000/api", ""), headers: { range: "bytes=0-7" } });
+    expect(part.statusCode).toBe(206);
+    expect(part.rawPayload.length).toBe(8);
+    expect(part.headers["content-range"]).toBe(`bytes 0-7/${png.length}`);
 
     const fake = await upload(Buffer.from("<script>alert(1)</script>"), "image/png");
     expect(fake.statusCode).toBe(400);

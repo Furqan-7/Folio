@@ -94,3 +94,24 @@ export interface ImportJob extends Omit<ImportRow, "bookTitle"> {
   attempts?: number;
   log: { at: string; level: "info" | "warn" | "error"; message: string }[];
 }
+
+export interface AudioJobRow {
+  id: string;
+  bookId: string;
+  bookTitle?: string;
+  voiceId: string;
+  status: ImportStatus;
+  chaptersDone: number;
+  chaptersTotal: number;
+  characters: number;
+  error: string | null;
+  log?: { at: string; level: "info" | "warn" | "error"; message: string }[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AudioCoverage {
+  chapters: number;
+  voices: { id: string; label: string; provider: string; accent: string; gender: string; tier: "basic" | "premium"; chapters: number; seconds: number }[];
+  jobs: AudioJobRow[];
+}

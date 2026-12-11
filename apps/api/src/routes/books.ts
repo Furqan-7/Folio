@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  audioTracks,
   authors,
   books,
   chapters,
@@ -15,7 +16,7 @@ import {
   userBooks,
   users,
 } from "@folio/db";
-import { COLLECTIONS, collectionBySlug, dictionaryWordSchema, librarySearchSchema, reviewSchema } from "@folio/shared";
+import { COLLECTIONS, collectionBySlug, dictionaryWordSchema, librarySearchSchema, PLAN_LIMITS, reviewSchema, VOICES } from "@folio/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { HttpError, requireUser } from "../app";
@@ -27,7 +28,7 @@ const DICTIONARY_TTL_DAYS = 90;
 
 /** The public library. Only published books are ever visible here. */
 export const bookRoutes: FastifyPluginAsync = async (app) => {
-  const { db, dictionary } = app.deps;
+  const { db, dictionary, storage } = app.deps;
 
   // ─── Browse ─────────────────────────────────────────────────────────────
 
@@ -135,7 +136,7 @@ export const bookRoutes: FastifyPluginAsync = async (app) => {
     const found = row[0];
     if (!found) throw new HttpError(404, "Book not found.");
     const bookId = found.book.id;
-    const [list, bookGenres, preview, state, myReview] = await Promise.all([
+    const [list, bookGenres, preview, state, myReview, narrated] = await Promise.all([
       db
         .select({ id: chapters.id, number: chapters.number, title: chapters.title, textUrl: chapters.textUrl, wordCount: chapters.wordCount })
         .from(chapters)
@@ -150,6 +151,11 @@ export const bookRoutes: FastifyPluginAsync = async (app) => {
       }),
       req.user ? db.query.userBooks.findFirst({ where: and(eq(userBooks.userId, req.user.id), eq(userBooks.bookId, bookId)) }) : null,
       req.user ? db.query.reviews.findFirst({ where: and(eq(reviews.userId, req.user.id), eq(reviews.bookId, bookId)) }) : null,
+      db
+        .selectDistinct({ voiceId: audioTracks.voiceId })
+        .from(audioTracks)
+        .innerJoin(chapters, eq(chapters.id, audioTracks.chapterId))
+        .where(eq(chapters.bookId, bookId)),
     ]);
     const { originalFileKey: _private, rightsCheck: _check, rightsNotes: _notes, addedByUserId: _by, ...book } = found.book;
     return {
@@ -161,6 +167,7 @@ export const bookRoutes: FastifyPluginAsync = async (app) => {
         rating: found.rating,
         ratingCount: found.ratingCount,
         summaryPreview: preview?.text ?? null,
+        narratedVoices: narrated.map((n) => n.voiceId),
       },
       chapters: list,
       me: req.user ? { shelf: state ?? null, review: myReview ?? null } : null,
@@ -222,6 +229,69 @@ export const bookRoutes: FastifyPluginAsync = async (app) => {
     const { id } = z.object({ id: z.uuid() }).parse(req.params);
     await db.delete(reviews).where(and(eq(reviews.userId, user.id), eq(reviews.bookId, id)));
     return { ok: true };
+  });
+
+  // ─── Listening ──────────────────────────────────────────────────────────
+
+  /**
+   * The generated audio a reader can play for a book, per voice and chapter. Premium voices are
+   * listed for everyone but their files only go to Premium readers.
+   */
+  app.get("/books/:slug/listen", async (req) => {
+    const user = await requireUser(req);
+    const { slug } = z.object({ slug: z.string().max(120) }).parse(req.params);
+    const book = await db.query.books.findFirst({ where: and(eq(books.slug, slug), eq(books.status, "published")), columns: { id: true } });
+    if (!book) throw new HttpError(404, "Book not found.");
+    const rows = await db
+      .select({
+        voiceId: audioTracks.voiceId,
+        chapter: chapters.number,
+        audioUrl: audioTracks.audioUrl,
+        durationSec: audioTracks.durationSec,
+        timestampsUrl: audioTracks.timestampsUrl,
+      })
+      .from(audioTracks)
+      .innerJoin(chapters, eq(chapters.id, audioTracks.chapterId))
+      .where(eq(chapters.bookId, book.id))
+      .orderBy(asc(chapters.number));
+    const premium = PLAN_LIMITS[user.plan].voices === "premium";
+    const voices = VOICES.flatMap((v) => {
+      const mine = rows.filter((r) => r.voiceId === v.id);
+      if (mine.length === 0) return [];
+      const locked = v.tier === "premium" && !premium;
+      return [
+        {
+          id: v.id,
+          label: v.label,
+          gender: v.gender,
+          accent: v.accent,
+          tier: v.tier,
+          locked,
+          tracks: locked ? [] : mine.map(({ voiceId: _v, ...t }) => t),
+          chapters: mine.length,
+        },
+      ];
+    });
+    return { voices };
+  });
+
+  /** One chapter's text, for the player to read on when it moves to the next chapter. */
+  app.get("/books/:slug/chapters/:number", async (req, reply) => {
+    const { slug, number } = z.object({ slug: z.string().max(120), number: z.coerce.number().int().min(1).max(5000) }).parse(req.params);
+    const row = await db
+      .select({ id: chapters.id, number: chapters.number, title: chapters.title, wordCount: chapters.wordCount, textUrl: chapters.textUrl })
+      .from(chapters)
+      .innerJoin(books, eq(books.id, chapters.bookId))
+      .where(and(eq(books.slug, slug), eq(books.status, "published"), eq(chapters.number, number)))
+      .limit(1);
+    const ch = row[0];
+    if (!ch) throw new HttpError(404, "Chapter not found.");
+    const key = storage.keyFromUrl(ch.textUrl);
+    const html = key ? (await storage.getPublic(key).catch(() => null))?.toString("utf8") : null;
+    if (html === null || html === undefined) throw new HttpError(503, "This chapter's text couldn't be loaded. Try again in a moment.");
+    reply.header("cache-control", "public, max-age=300");
+    const { textUrl: _url, ...chapter } = ch;
+    return { chapter, html };
   });
 
   // ─── Authors ────────────────────────────────────────────────────────────

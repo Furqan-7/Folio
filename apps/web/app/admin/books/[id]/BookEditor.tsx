@@ -5,6 +5,7 @@ import { Field, FormAlert } from "../../../components/forms/Fields";
 import { inputBase } from "../../../components/forms/styles";
 import { api } from "../../../lib/client";
 import type { BookDetail, Genre } from "../../types";
+import { AudioPanel } from "./AudioPanel";
 import { PageHead, Panel, SOURCE_LABEL, StatusPill, when } from "../../ui";
 
 type Msg = { tone: "ok" | "error"; text: string } | null;
@@ -275,6 +276,8 @@ export function BookEditor({ initial, genres }: { initial: BookDetail; genres: G
               </div>
             </div>
           </Panel>
+
+          <AudioPanel bookId={book.id} publishable={!!rc?.publishable && book.status !== "taken_down"} />
 
           <Panel title="Author" aside={author.deathYearSource && <span className="font-mono text-[10.5px] text-[#555]">death year from {author.deathYearSource}</span>}>
             <form onSubmit={saveAuthor} className="space-y-5">

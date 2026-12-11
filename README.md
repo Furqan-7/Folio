@@ -8,19 +8,23 @@ serves the web app and, later, the mobile app.
 
 ## Status
 
-Phase 1 of the spec's build order (Foundation) is in place:
+Built so far, following the spec's build order:
 
-| Area | What works |
-| --- | --- |
-| Landing page | Hero, sources, features, product deep dive, how it works, streaks, rights, pricing, FAQ, closing |
-| Accounts | Sign up, sign in, Google sign in (web redirect and mobile ID token), sign out, sign out everywhere, verify email, forgot and reset password, a basic account page |
-| Library rules | India (life + 60) and US (published 96+ years ago) checks on every book, translators included; a book can only be published when it passes |
-| Import pipeline | Standard Ebooks (by book URL) and Project Gutenberg (by ebook number, from a mirror, never the main site), as drafts with chapters, cover and an import log |
-| Admin panel | Overview counts, books list and search, book editor (metadata, author dates, genres, cover upload), publish, unpublish, take down, imports with retry and logs |
-| Legal | Terms, privacy, cookies, refunds, copyright and takedown, submission guidelines, community guidelines: plain-language drafts, not yet reviewed by a lawyer |
-| Other | 404, error and maintenance pages |
+| Phase | Area | What works |
+| --- | --- | --- |
+| 1 Foundation | Landing page | Hero, sources, features, product deep dive, how it works, streaks, rights, pricing, FAQ, closing |
+| | Accounts | Sign up, sign in, Google sign in (web redirect and mobile ID token), sign out, sign out everywhere, verify email, forgot and reset password |
+| | Library rules | India (life + 60) and US (published 96+ years ago) checks on every book, translators included; a book can only be published when it passes |
+| | Import pipeline | Standard Ebooks (by book URL) and Project Gutenberg (by ebook number, from a mirror, never the main site), as drafts with chapters, cover and an import log |
+| | Admin panel | Overview, books, book editor (metadata, author dates, genres, cover), publish / unpublish / take down, imports with retry and logs |
+| | Legal | Terms, privacy, cookies, refunds, copyright and takedown, submission and community guidelines: plain-language drafts, not yet reviewed by a lawyer |
+| 2 Read | Library | Browse, search with filters and sort, genres, collections, author pages, book pages with reviews and ratings, shelves (want / reading / finished / abandoned), recommendations from the genres you read |
+| | Reader | Chapters, contents, themes (dark, sepia, light), fonts, size, spacing, width; position saved and restored to the paragraph; highlights in four colours with notes; bookmarks; dictionary; notes page with Markdown export |
+| 3 Listen | Player | AI narration (OpenAI and ElevenLabs voices, generated per book by an admin) or the device's own voice for any book; the sentence being read is highlighted and kept in view; speed, ±15 s, chapters, sleep timer, autoplay next chapter; keeps playing across pages with a mini player; lock-screen controls; listening position saved |
+| | Admin | Per-book audio panel (generate, finish, remove a voice), audio jobs page with retry. Narration is refused until a book passes its rights check |
 
-Reading, listening, summaries, streaks and the mobile app are later phases.
+Not built yet: AI summaries and Ask the book (phase 4), streaks, stats and the mobile app (phase 5),
+social, payments and Wrapped (phase 6).
 
 ## Layout
 
@@ -28,7 +32,7 @@ Reading, listening, summaries, streaks and the mobile app are later phases.
 apps/
   web/      Next.js app: landing, account, legal and admin pages. Proxies /api/* to the API.
   api/      Fastify API: auth, books, admin. Sessions in Postgres.
-  worker/   BullMQ worker: imports books from Standard Ebooks and Gutenberg.
+  worker/   BullMQ worker: imports books, generates narration.
 packages/
   db/       Drizzle schema, migrations, seed and admin scripts.
   shared/   Copyright rules, plan limits, validation, queue names. Used by every app.
@@ -97,6 +101,15 @@ Create an OAuth client (Web application) in Google Cloud, add
 `STORAGE_DRIVER=local` keeps files in `.data/storage`, served by the API. For S3 (or MinIO from
 `docker compose up -d minio`), set `STORAGE_DRIVER=s3` and the `S3_*` variables in `.env`.
 
+### Narration
+
+Set `OPENAI_API_KEY` and/or `ELEVENLABS_API_KEY` for the worker, then open a published book in the
+admin panel and pick a voice in its Audio panel. The worker narrates one chapter at a time and stores
+an MP3 and a sentence timing file per chapter next to the book's text. OpenAI voices get timings
+spread over each chunk by sentence length; ElevenLabs returns exact timings. Without either key,
+listeners still get their device's voice. If public files are served from another origin (a CDN),
+allow CORS GET from the web app's origin so the player can read the timing files.
+
 ## Commands
 
 | Command | What it does |
@@ -116,6 +129,8 @@ Create an OAuth client (Web application) in Google Cloud, add
 - **Behind a proxy:** set `TRUST_PROXY=true` on the API so rate limits see real client IPs.
 - **Imports** run one at a time and retry network failures three times with backoff. Failed imports
   can be retried from the admin panel.
+- **Narration** jobs retry rate limits and provider outages five times, a minute apart, and keep the
+  chapters already done. The admin audio page shows characters sent to the provider for each job.
 
 ## Before launch
 

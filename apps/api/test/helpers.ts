@@ -41,6 +41,10 @@ export async function setup() {
       if (queueState.down) throw new Error("connect ECONNREFUSED 127.0.0.1:6379");
       enqueued.push(d.importJobId);
     },
+    async enqueueAudio(d) {
+      if (queueState.down) throw new Error("connect ECONNREFUSED 127.0.0.1:6379");
+      enqueued.push(d.audioJobId);
+    },
     async close() {},
   };
   const storage = createStorage(env);

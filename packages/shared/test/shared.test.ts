@@ -8,6 +8,8 @@ import {
   signUpSchema,
   slugify,
   usCutoffYear,
+  splitSentences,
+  chunkSentences,
 } from "../src";
 
 describe("copyright rules", () => {
@@ -92,5 +94,36 @@ describe("validation", () => {
     ).toBe(true);
     expect(importRequestSchema.safeParse({ source: "standard_ebooks", url: "https://example.com/x/y" }).success).toBe(false);
     expect(importRequestSchema.safeParse({ source: "gutenberg", id: "1342" }).success).toBe(true);
+  });
+});
+
+describe("sentences for read-aloud", () => {
+  it("splits sentences and keeps offsets into the text", () => {
+    const text = "I\n\nIt is a truth universally acknowledged. Mr. Bennet replied that he had not.\n“But it is,” returned she.";
+    const parts = splitSentences(text).map((p) => text.slice(p.start, p.end));
+    expect(parts[0]).toBe("I");
+    expect(parts).toContain("“But it is,” returned she.");
+    expect(parts.join(" ")).not.toMatch(/^\s|\s$/);
+    expect(parts).toContain("Mr. Bennet replied that he had not.");
+  });
+
+  it("does not end a sentence after a title such as Dr.", () => {
+    const text = "It has been supposed, by Dr. Darwin, and some others. Next one.";
+    expect(splitSentences(text).map((p) => text.slice(p.start, p.end))).toEqual(["It has been supposed, by Dr. Darwin, and some others.", "Next one."]);
+  });
+
+  it("never runs a sentence across a block, even without whitespace", () => {
+    const text = "Chapter OneIt was dark.";
+    const parts = splitSentences(text, 600, [11]).map((p) => text.slice(p.start, p.end));
+    expect(parts).toEqual(["Chapter One", "It was dark."]);
+  });
+
+  it("cuts very long sentences under the limit and chunks them", () => {
+    const text = `${"word, ".repeat(300)}end.`;
+    const parts = splitSentences(text, 200);
+    expect(parts.every((p) => p.end - p.start <= 200)).toBe(true);
+    const chunks = chunkSentences(parts, 450);
+    expect(chunks.every((c) => c.end - c.start <= 450)).toBe(true);
+    expect(chunks.flatMap((c) => c.sentences)).toHaveLength(parts.length);
   });
 });

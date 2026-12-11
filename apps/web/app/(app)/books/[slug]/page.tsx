@@ -36,6 +36,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
   const shelf = me?.shelf ?? null;
   const started = shelf && (shelf.progressPercent > 0 || shelf.lastChapter);
   const readHref = `/read/${book.slug}`;
+  const listenHref = `/read/${book.slug}?listen=1`;
   const meta = [
     duration(book.readingMinutes),
     `${pages(book.wordCount).toLocaleString("en-IN")} pages`,
@@ -79,9 +80,22 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
             <Link href={me ? readHref : `/signin?next=${encodeURIComponent(readHref)}`} className={btn.primary}>
               {started ? `Continue reading · ${Math.round(shelf!.progressPercent)}%` : "Start reading"}
             </Link>
+            <Link href={me ? listenHref : `/signin?next=${encodeURIComponent(listenHref)}`} className={btn.secondary}>
+              <svg width="14" height="14" viewBox="0 0 18 18" fill="none" aria-hidden className="mr-1.5 inline-block align-[-2px]">
+                <path d="M3 11V9a6 6 0 0 1 12 0v2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                <rect x="2.5" y="10.5" width="3.5" height="5" rx="1.2" stroke="currentColor" strokeWidth="1.4" />
+                <rect x="12" y="10.5" width="3.5" height="5" rx="1.2" stroke="currentColor" strokeWidth="1.4" />
+              </svg>
+              Listen
+            </Link>
             <ShelfControl bookId={book.id} slug={book.slug} shelf={shelf?.shelf ?? null} signedIn={!!me} />
           </div>
-          {!me && <p className="mt-3 text-[12px] text-[#666]">Reading is free. You need an account so Folio can keep your place.</p>}
+          <p className="mt-3 text-[12px] text-[#666]">
+            {book.narratedVoices.length > 0
+              ? `Narrated by an AI voice${book.narratedVoices.length > 1 ? ` (${book.narratedVoices.length} to choose from)` : ""}, with the text highlighted as it's read.`
+              : "Listen with your device's voice, with the text highlighted as it's read."}
+            {!me && " Reading is free. You need an account so Folio can keep your place."}
+          </p>
 
           {book.description && <p className="mt-9 max-w-[620px] text-[14.5px] leading-6 tracking-[-0.01em] text-[#bcbcbc]">{book.description}</p>}
           {book.summaryPreview && (

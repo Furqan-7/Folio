@@ -482,6 +482,29 @@ export interface ImportLogEntry {
   message: string;
 }
 
+/** One request to generate a book's audio in one voice. Chapters already done are skipped on retry. */
+export const audioJobs = pgTable(
+  "audio_jobs",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: "cascade" }),
+    voiceId: text().notNull(),
+    status: importStatusEnum().notNull().default("queued"),
+    chaptersDone: smallint().notNull().default(0),
+    chaptersTotal: smallint().notNull().default(0),
+    /** Characters sent to the provider by this job: what it is billed on. */
+    characters: integer().notNull().default(0),
+    error: text(),
+    log: jsonb().$type<ImportLogEntry[]>().notNull().default([]),
+    createdByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.createdAt), index().on(t.bookId)],
+);
+
 export const importJobs = pgTable(
   "import_jobs",
   {
@@ -507,3 +530,4 @@ export type Author = typeof authors.$inferSelect;
 export type Chapter = typeof chapters.$inferSelect;
 export type ImportJob = typeof importJobs.$inferSelect;
 export type Genre = typeof genres.$inferSelect;
+export type AudioJob = typeof audioJobs.$inferSelect;

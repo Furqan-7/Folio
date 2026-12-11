@@ -4,3 +4,4 @@ export * from "./reading";
 export * from "./validation";
 export * from "./jobs";
 export * from "./library";
+export * from "./audio";

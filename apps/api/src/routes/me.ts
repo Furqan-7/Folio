@@ -1,5 +1,6 @@
 import { and, asc, authors, bookmarks, books, chapters, desc, eq, highlights, inArray, sql, userBooks, users } from "@folio/db";
 import {
+  audioSettingsSchema,
   bookmarkSchema,
   highlightSchema,
   highlightUpdateSchema,
@@ -241,7 +242,7 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
 
   app.get("/preferences", async (req) => {
     const prefs = req.user!.preferences ?? {};
-    return { reader: readerSettingsSchema.parse(prefs.reader ?? {}), preferences: prefs };
+    return { reader: readerSettingsSchema.parse(prefs.reader ?? {}), audio: audioSettingsSchema.parse(prefs.audio ?? {}), preferences: prefs };
   });
 
   app.put("/preferences/reader", async (req) => {
@@ -251,6 +252,15 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
       .set({ preferences: sql`${users.preferences} || ${JSON.stringify({ reader })}::jsonb`, updatedAt: new Date() })
       .where(eq(users.id, req.user!.id));
     return { reader };
+  });
+
+  app.put("/preferences/audio", async (req) => {
+    const audio = audioSettingsSchema.parse(req.body);
+    await db
+      .update(users)
+      .set({ preferences: sql`${users.preferences} || ${JSON.stringify({ audio })}::jsonb`, updatedAt: new Date() })
+      .where(eq(users.id, req.user!.id));
+    return { audio };
   });
 
   /** For the notes page: the books you have highlights or bookmarks in. */

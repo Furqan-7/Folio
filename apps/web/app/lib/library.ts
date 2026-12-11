@@ -92,6 +92,8 @@ export interface BookDetail {
     rating: number | null;
     ratingCount: number;
     summaryPreview: string | null;
+    /** Voices with at least one narrated chapter. Device voice works for every book. */
+    narratedVoices: string[];
   };
   chapters: Chapter[];
   me: { shelf: UserBook | null; review: Review | null } | null;

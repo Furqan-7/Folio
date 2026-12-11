@@ -20,6 +20,11 @@ const schema = z.object({
       message: "Use a Gutenberg mirror, not gutenberg.org (their robot policy).",
     }),
   IMPORT_USER_AGENT: z.string().default("FolioImporter/0.1"),
+  // Text-to-speech. Leave a key empty to switch that provider off.
+  OPENAI_API_KEY: z.string().optional().transform((v) => v || undefined),
+  OPENAI_TTS_MODEL: z.string().default("tts-1"),
+  ELEVENLABS_API_KEY: z.string().optional().transform((v) => v || undefined),
+  ELEVENLABS_MODEL: z.string().default("eleven_multilingual_v2"),
   OPEN_LIBRARY_LOOKUP: z
     .enum(["true", "false", "1", "0", ""])
     .default("true")

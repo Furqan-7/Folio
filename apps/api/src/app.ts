@@ -12,6 +12,7 @@ import type { DictionaryProvider } from "./lib/dictionary";
 import type { Mailer } from "./lib/mailer";
 import type { JobQueue } from "./lib/queue";
 import { adminRoutes } from "./routes/admin";
+import { adminAudioRoutes } from "./routes/admin-audio";
 import { authRoutes } from "./routes/auth";
 import { bookRoutes } from "./routes/books";
 import { fileRoutes } from "./routes/files";
@@ -112,6 +113,7 @@ export async function buildApp(deps: Deps) {
   await app.register(bookRoutes);
   await app.register(meRoutes, { prefix: "/me" });
   await app.register(adminRoutes, { prefix: "/admin" });
+  await app.register(adminAudioRoutes, { prefix: "/admin" });
   if (deps.storage.driver === "local") await app.register(fileRoutes, { prefix: "/files" });
 
   return app;

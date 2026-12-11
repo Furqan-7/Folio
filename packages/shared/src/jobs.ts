@@ -1,6 +1,7 @@
 /** Queue names and payloads shared by the API (producer) and the worker (consumer). */
 export const QUEUES = {
   import: "import",
+  audio: "audio",
 } as const;
 
 export interface ImportJobData {
@@ -20,4 +21,9 @@ export function redisConnection(url: string) {
     tls: u.protocol === "rediss:" ? {} : undefined,
     maxRetriesPerRequest: null,
   };
+}
+
+export interface AudioJobData {
+  /** Row id in audio_jobs. */
+  audioJobId: string;
 }

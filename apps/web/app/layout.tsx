@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { MiniPlayer } from "./components/player/PlayerBar";
+import { PlayerProvider } from "./components/player/PlayerProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -17,7 +19,12 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <body className="min-h-screen bg-[#0f0f0f] font-sans antialiased [font-optical-sizing:none]">{children}</body>
+      <body className="min-h-screen bg-[#0f0f0f] font-sans antialiased [font-optical-sizing:none]">
+        <PlayerProvider>
+          {children}
+          <MiniPlayer />
+        </PlayerProvider>
+      </body>
     </html>
   );
 }

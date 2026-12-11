@@ -1,7 +1,9 @@
 import { createDb } from "@folio/db";
-import { QUEUES, redisConnection, type ImportJobData } from "@folio/shared";
+import { QUEUES, redisConnection, type AudioJobData, type ImportJobData } from "@folio/shared";
 import { createStorage } from "@folio/storage";
 import { Worker } from "bullmq";
+import { runAudio } from "./audio/run";
+import { elevenLabsTts, openAiTts } from "./audio/tts";
 import { loadEnv } from "./env";
 import { runImport } from "./import";
 import { createFetcher } from "./sources/fetch";
@@ -33,8 +35,30 @@ const worker = new Worker<ImportJobData>(
 worker.on("ready", () => console.log("[worker] waiting for import jobs"));
 worker.on("error", (err) => console.error("[worker]", err));
 
+const audioCtx = {
+  db,
+  storage: ctx.storage,
+  providers: {
+    openai: env.OPENAI_API_KEY ? openAiTts({ apiKey: env.OPENAI_API_KEY, model: env.OPENAI_TTS_MODEL }) : undefined,
+    elevenlabs: env.ELEVENLABS_API_KEY ? elevenLabsTts({ apiKey: env.ELEVENLABS_API_KEY, model: env.ELEVENLABS_MODEL }) : undefined,
+  },
+};
+const audioWorker = new Worker<AudioJobData>(
+  QUEUES.audio,
+  async (job) => {
+    const last = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+    const outcome = await runAudio(audioCtx, job.data.audioJobId, last);
+    console.log(`[audio] ${job.data.audioJobId}: ${outcome.status}${outcome.error ? ` (${outcome.error})` : ""}`);
+    if (outcome.status === "retry") throw new Error(outcome.error);
+    return outcome;
+  },
+  { connection: redisConnection(env.REDIS_URL), concurrency: 1 },
+);
+audioWorker.on("ready", () => console.log("[worker] waiting for audio jobs"));
+audioWorker.on("error", (err) => console.error("[worker]", err));
+
 const close = async () => {
-  await worker.close();
+  await Promise.all([worker.close(), audioWorker.close()]);
   await client.end();
   process.exit(0);
 };

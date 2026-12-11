@@ -1,25 +1,31 @@
-import { QUEUES, redisConnection, type ImportJobData } from "@folio/shared";
+import { QUEUES, redisConnection, type AudioJobData, type ImportJobData } from "@folio/shared";
 import { Queue } from "bullmq";
 
 export interface JobQueue {
   enqueueImport(data: ImportJobData): Promise<void>;
+  enqueueAudio(data: AudioJobData): Promise<void>;
   close(): Promise<void>;
 }
 
+const RETRIES = { attempts: 3, backoff: { type: "exponential", delay: 30_000 }, removeOnComplete: 1000, removeOnFail: 5000 } as const;
+
 export function createJobQueue(redisUrl: string): JobQueue {
-  let queue: Queue<ImportJobData> | null = null;
-  const get = () => (queue ??= new Queue<ImportJobData>(QUEUES.import, { connection: redisConnection(redisUrl) }));
+  const queues = new Map<string, Queue>();
+  const get = (name: string) => {
+    let q = queues.get(name);
+    if (!q) queues.set(name, (q = new Queue(name, { connection: redisConnection(redisUrl) })));
+    return q;
+  };
   return {
     async enqueueImport(data) {
-      await get().add("import-book", data, {
-        attempts: 3,
-        backoff: { type: "exponential", delay: 30_000 },
-        removeOnComplete: 1000,
-        removeOnFail: 5000,
-      });
+      await get(QUEUES.import).add("import-book", data, RETRIES);
+    },
+    async enqueueAudio(data) {
+      // Audio jobs resume where they stopped, so retries are cheap; give rate limits room.
+      await get(QUEUES.audio).add("generate-audio", data, { ...RETRIES, attempts: 5, backoff: { type: "exponential", delay: 60_000 } });
     },
     async close() {
-      await queue?.close();
+      await Promise.all([...queues.values()].map((q) => q.close()));
     },
   };
 }

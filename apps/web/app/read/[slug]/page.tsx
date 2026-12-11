@@ -20,7 +20,7 @@ async function chapterHtml(url: string): Promise<string | null> {
   }
 }
 
-export default async function ReadPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ ch?: string; at?: string }> }) {
+export default async function ReadPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ ch?: string; at?: string; listen?: string }> }) {
   const { slug } = await params;
   const q = await searchParams;
   const here = `/read/${slug}${q.ch ? `?ch=${q.ch}${q.at ? `&at=${q.at}` : ""}` : ""}`;
@@ -45,7 +45,8 @@ export default async function ReadPage({ params, searchParams }: { params: Promi
 
   return (
     <Reader
-      book={{ id: book.id, slug: book.slug, title: book.title, author: book.author.name, wordCount: book.wordCount }}
+      book={{ id: book.id, slug: book.slug, title: book.title, author: book.author.name, wordCount: book.wordCount, language: book.language }}
+      autoListen={q.listen === "1"}
       chapters={chapters.map(({ id, number, title, wordCount }) => ({ id, number, title, wordCount }))}
       chapter={{ id: chapter.id, number: chapter.number, title: chapter.title, wordCount: chapter.wordCount }}
       html={html}

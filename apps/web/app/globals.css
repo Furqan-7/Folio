@@ -180,3 +180,8 @@ html {
 .reader-text ::selection {
   background: color-mix(in srgb, #7aa7e0 40%, transparent);
 }
+
+/* Read-along: the sentence being read aloud (CSS Custom Highlight API). */
+::highlight(folio-readalong) {
+  background-color: color-mix(in srgb, #7aa7e0 30%, transparent);
+}

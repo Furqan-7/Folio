@@ -13,7 +13,11 @@ export interface Storage {
   putPublic(key: string, body: Buffer | string, contentType: string): Promise<string>;
   putPrivate(key: string, body: Buffer | string, contentType: string): Promise<void>;
   getPrivate(key: string): Promise<Buffer>;
+  /** Reads back a public file (chapter text for audio and summaries). */
+  getPublic(key: string): Promise<Buffer>;
   publicUrl(key: string): string;
+  /** The key of a URL publicUrl made, or null if it isn't one of ours. */
+  keyFromUrl(url: string): string | null;
   /** Local driver only: absolute path of a public file, or null if the key is unsafe. */
   localPublicPath?(key: string): string | null;
 }
@@ -41,6 +45,14 @@ export function safeKey(key: string): string | null {
 export function createStorage(config: StorageConfig): Storage {
   const base = config.PUBLIC_FILES_URL.replace(/\/+$/, "");
   const publicUrl = (key: string) => `${base}/${key.split("/").map(encodeURIComponent).join("/")}`;
+  const keyFromUrl = (url: string) => {
+    if (!url.startsWith(`${base}/`)) return null;
+    try {
+      return safeKey(url.slice(base.length + 1).split("/").map(decodeURIComponent).join("/"));
+    } catch {
+      return null;
+    }
+  };
 
   if (config.STORAGE_DRIVER === "local") {
     const root = path.resolve(config.LOCAL_STORAGE_DIR ?? path.resolve(process.cwd(), "../../.data/storage"));
@@ -64,7 +76,9 @@ export function createStorage(config: StorageConfig): Storage {
         await put("private", key, body);
       },
       getPrivate: (key) => readFile(resolve("private", key)),
+      getPublic: (key) => readFile(resolve("public", key)),
       publicUrl,
+      keyFromUrl,
       localPublicPath(key) {
         const k = safeKey(key);
         return k ? path.join(root, "public", k) : null;
@@ -100,7 +114,12 @@ export function createStorage(config: StorageConfig): Storage {
       const res = await s3.send(new GetObjectCommand({ Bucket: privateBucket, Key: key }));
       return Buffer.from(await res.Body!.transformToByteArray());
     },
+    async getPublic(key) {
+      const res = await s3.send(new GetObjectCommand({ Bucket: publicBucket, Key: key }));
+      return Buffer.from(await res.Body!.transformToByteArray());
+    },
     publicUrl,
+    keyFromUrl,
   };
 }
 

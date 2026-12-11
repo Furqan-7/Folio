@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { PlayerBar } from "../../components/player/PlayerBar";
+import { usePlayer } from "../../components/player/PlayerProvider";
 import { api } from "../../lib/client";
 import { duration, WORDS_PER_MINUTE, type Bookmark, type Highlight, type HighlightColor, type Shelf } from "../../lib/library";
 import { blockAt, blocks, HIGHLIGHT_SWATCH, offsetAtY, offsetOf, rangeFor, singleWord, wrapRange } from "./highlights";
@@ -49,8 +51,10 @@ export function Reader({
   initialHighlights,
   initialBookmarks,
   initialSettings,
+  autoListen = false,
 }: {
-  book: { id: string; slug: string; title: string; author: string; wordCount: number };
+  book: { id: string; slug: string; title: string; author: string; wordCount: number; language: string };
+  autoListen?: boolean;
   chapters: ChapterInfo[];
   chapter: ChapterInfo;
   html: string | null;
@@ -61,6 +65,10 @@ export function Reader({
   initialSettings: ReaderSettings | null;
 }) {
   const router = useRouter();
+  const player = usePlayer();
+  const listening = player.session?.book.id === book.id;
+  const listeningRef = useRef(false);
+  listeningRef.current = listening && (player.playing || player.loading);
   const root = useRef<HTMLDivElement>(null);
   const blockList = useRef<HTMLElement[]>([]);
   const [settings, setSettings] = useState<ReaderSettings>(initialSettings ?? DEFAULTS);
@@ -120,6 +128,7 @@ export function Reader({
   const save = useCallback(
     (keepalive = false) => {
       const { position, percent } = latest.current;
+      if (listeningRef.current) return;
       if (saved.current.position === position && saved.current.chapter === chapter.number) return;
       saved.current = { position, chapter: chapter.number };
       const body = JSON.stringify({ bookId: book.id, chapter: chapter.number, position, percent: Math.round(percent * 10) / 10, mode: "read" });
@@ -146,7 +155,7 @@ export function Reader({
       setTopOffset(offset);
       latest.current.position = f >= 0.999 ? (el.textContent?.length ?? offset) : offset;
       const y = window.scrollY;
-      if (Math.abs(y - lastY) > 6) setBarsHidden(y > lastY && y > 120);
+      if (Math.abs(y - lastY) > 6) setBarsHidden(y > lastY && y > 120 && !listeningRef.current);
       lastY = y;
       clearTimeout(timer);
       timer = setTimeout(() => save(), 1500);
@@ -288,6 +297,12 @@ export function Reader({
 
   function go(number: number, position?: number) {
     save(true);
+    if (listening && number !== chapter.number) {
+      setPanel(null);
+      void player.goToChapter(number);
+      return;
+    }
+    if (listening && position !== undefined && player.playing) player.playFrom(position);
     if (number === chapter.number && position !== undefined) {
       const el = root.current;
       const target = el ? blockAt(el, position) : null;
@@ -303,6 +318,83 @@ export function Reader({
     if (!res.ok) return setError(res.error);
     setFinished(true);
   }
+
+  // ─── Listening ───────────────────────────────────────────────────────
+  function startListening() {
+    if (listening) {
+      if (!player.playing) player.playFrom(topOffset);
+      return;
+    }
+    void player.start({
+      book: { id: book.id, slug: book.slug, title: book.title, author: book.author, language: book.language },
+      chapters,
+      chapter,
+      html: html ?? "",
+      at: topOffset,
+    });
+  }
+
+  // ?listen=1 (the Listen button on the book page) starts straight away.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!autoListen || autoStarted.current || !html) return;
+    autoStarted.current = true;
+    if (!listening) startListening();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoListen, html]);
+
+  // The player moved on to another chapter: follow it.
+  const playerChapter = listening ? player.session!.chapter : null;
+  useEffect(() => {
+    if (playerChapter && playerChapter.id !== chapter.id) router.replace(`/read/${book.slug}?ch=${playerChapter.number}`, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playerChapter?.id]);
+
+  /** Pressing play after reading on: start where your eyes are, not where the voice stopped. */
+  function resumeAt(): number | null {
+    const el = root.current;
+    const cur = player.session?.sentences[player.index];
+    if (!el || !cur || player.session?.chapter.id !== chapter.id) return null;
+    const block = blockAt(el, cur.start);
+    if (!block) return null;
+    const r = block.getBoundingClientRect();
+    return r.bottom < BAR || r.top > window.innerHeight - 90 ? topOffset : null;
+  }
+
+  // Read-along: highlight the sentence being read, and keep it in view unless you've scrolled away.
+  const lastManualScroll = useRef(0);
+  useEffect(() => {
+    const mark = () => (lastManualScroll.current = Date.now());
+    window.addEventListener("wheel", mark, { passive: true });
+    window.addEventListener("touchmove", mark, { passive: true });
+    window.addEventListener("keydown", mark);
+    return () => {
+      window.removeEventListener("wheel", mark);
+      window.removeEventListener("touchmove", mark);
+      window.removeEventListener("keydown", mark);
+    };
+  }, []);
+  const cur = player.current;
+  useEffect(() => {
+    const el = root.current;
+    const highlights = typeof CSS !== "undefined" && "highlights" in CSS ? CSS.highlights : null;
+    if (!el || !cur || cur.chapterId !== chapter.id) {
+      highlights?.delete("folio-readalong");
+      return;
+    }
+    const range = rangeFor(el, cur.start, cur.end);
+    if (!range) return;
+    highlights?.set("folio-readalong", new Highlight(range));
+    if (Date.now() - lastManualScroll.current > 4000) {
+      const r = range.getBoundingClientRect();
+      if (r.top < BAR + 20 || r.bottom > window.innerHeight - 140) {
+        window.scrollTo({ top: r.top + window.scrollY - window.innerHeight * 0.35, behavior: "smooth" });
+      }
+    }
+  }, [cur?.chapterId, cur?.start, cur?.end, chapter.id, html, chapterHighlights]);
+  useEffect(() => () => {
+    if (typeof CSS !== "undefined" && "highlights" in CSS) CSS.highlights.delete("folio-readalong");
+  }, []);
 
   // Keyboard: [ and ] move between chapters; Escape closes things.
   useEffect(() => {
@@ -358,6 +450,20 @@ export function Reader({
           <button type="button" onClick={toggleBookmark} className={iconBtn} style={{ color: here ? theme.fg : theme.muted }} aria-pressed={!!here} aria-label={here ? "Remove bookmark" : "Bookmark this page"}>
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
               <path d="M4 2.5h8v11L8 10.5l-4 3z" fill={here ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            onClick={startListening}
+            className={iconBtn}
+            style={{ color: listening ? theme.fg : theme.muted }}
+            aria-pressed={listening}
+            aria-label={listening ? "Listening" : "Listen to this book"}
+          >
+            <svg width="17" height="17" viewBox="0 0 18 18" fill="none" aria-hidden>
+              <path d="M3 11V9a6 6 0 0 1 12 0v2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+              <rect x="2.5" y="10.5" width="3.5" height="5" rx="1.2" fill={listening ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.3" />
+              <rect x="12" y="10.5" width="3.5" height="5" rx="1.2" fill={listening ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.3" />
             </svg>
           </button>
           <button type="button" onClick={() => setPanel(panel === "settings" ? null : "settings")} className={iconBtn} style={{ color: theme.muted }} aria-expanded={panel === "settings"} aria-label="Reading settings">
@@ -452,7 +558,12 @@ export function Reader({
         </nav>
       </main>
 
-      {/* Progress */}
+      {/* Progress, or the player while listening */}
+      {listening ? (
+        <footer className="fixed inset-x-0 bottom-0 z-40 border-t backdrop-blur" style={{ background: theme.bar, borderColor: theme.rule }}>
+          <PlayerBar theme={theme} onClose={() => player.stop()} resumeAt={resumeAt} />
+        </footer>
+      ) : (
       <footer
         className={`fixed inset-x-0 bottom-0 z-40 border-t backdrop-blur transition-transform duration-300 ${barsHidden && !panel ? "translate-y-full" : ""}`}
         style={{ background: theme.bar, borderColor: theme.rule }}
@@ -468,6 +579,7 @@ export function Reader({
           </span>
         </div>
       </footer>
+      )}
 
       {/* Selection toolbar */}
       {pop?.kind === "selection" && (

@@ -100,7 +100,7 @@ export function ImportForm() {
   );
 }
 
-export function RetryButton({ id }: { id: string }) {
+export function RetryButton({ id, path = `/admin/imports/${id}/retry` }: { id: string; path?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,7 +113,7 @@ export function RetryButton({ id }: { id: string }) {
         className={`${btn.secondary} h-[28px] px-2.5 text-[11px]`}
         onClick={async () => {
           setBusy(true);
-          const res = await api(`/admin/imports/${id}/retry`);
+          const res = await api(path);
           setBusy(false);
           if (!res.ok) return setError(res.error);
           router.refresh();
