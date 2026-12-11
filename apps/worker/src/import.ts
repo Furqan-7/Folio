@@ -68,6 +68,17 @@ export async function runImport(ctx: ImportContext, importJobId: string, isLastA
   await save({ status: "running", error: null });
 
   try {
+    // One copy of each source edition. Re-importing would orphan readers' highlights and progress.
+    const sourceId = sourceIdFor(job);
+    if (sourceId) {
+      const existing = await db.query.books.findFirst({
+        where: and(eq(books.source, job.source), eq(books.sourceId, sourceId)),
+        columns: { id: true, title: true },
+      });
+      if (existing) {
+        throw new SourceError(`Already in the library as “${existing.title}” (book ${existing.id}). Edit that book instead of importing it again.`);
+      }
+    }
     const src = await fetchSource(ctx, job, note);
     const { parsed } = src;
     for (const w of parsed.warnings) note(w, "warn");
@@ -153,6 +164,20 @@ export async function runImport(ctx: ImportContext, importJobId: string, isLastA
 }
 
 class SourceError extends Error {}
+
+/** The source's own id for a job, worked out without downloading anything. null if the ref is invalid. */
+function sourceIdFor(job: ImportJob): string | null {
+  try {
+    if (job.source === "standard_ebooks") return standardEbooksSource(job.sourceRef).sourceId;
+    if (job.source === "gutenberg") {
+      const id = Number(job.sourceRef);
+      return Number.isInteger(id) && id > 0 ? gutenbergSource(id, "https://mirror.invalid").sourceId : null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 async function fetchSource(ctx: ImportContext, job: ImportJob, note: (m: string, l?: ImportLogEntry["level"]) => void): Promise<SourceResult> {
   if (job.source === "standard_ebooks") {

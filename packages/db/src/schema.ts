@@ -83,6 +83,8 @@ export const users = pgTable(
     favouriteGenreIds: integer().array().notNull().default(sql`'{}'::integer[]`),
     dailyGoalMinutes: smallint(),
     isProfilePublic: boolean().notNull().default(false),
+    /** Reader, audio and notification settings. Shapes live in @folio/shared. */
+    preferences: jsonb().$type<Record<string, unknown>>().notNull().default({}),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -340,6 +342,8 @@ export const highlights = pgTable(
     end: integer().notNull(),
     color: text().notNull().default("grey"),
     note: text(),
+    /** The highlighted words, so lists can show them without loading the chapter. */
+    quote: text().notNull().default(""),
     createdAt: createdAt(),
   },
   (t) => [index().on(t.userId, t.bookId)],
@@ -359,6 +363,7 @@ export const bookmarks = pgTable(
       .notNull()
       .references(() => chapters.id, { onDelete: "cascade" }),
     position: integer().notNull(),
+    excerpt: text().notNull().default(""),
     createdAt: createdAt(),
   },
   (t) => [index().on(t.userId, t.bookId)],
@@ -411,6 +416,15 @@ export const goals = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.year] })],
 );
+
+/** Dictionary lookups, cached so each word is fetched from the source once. */
+export const dictionaryEntries = pgTable("dictionary_entries", {
+  word: text().primaryKey(),
+  /** null when the source has no entry for the word. */
+  entry: jsonb().$type<Record<string, unknown> | null>(),
+  source: text().notNull(),
+  fetchedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
 
 // ─── Submissions and reports ────────────────────────────────────────────────
 

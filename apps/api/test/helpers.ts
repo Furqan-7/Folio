@@ -6,6 +6,7 @@ import path from "node:path";
 import { buildApp } from "../src/app";
 import { loadEnv } from "../src/env";
 import { memoryMailer } from "../src/lib/mailer";
+import type { DictionaryProvider } from "../src/lib/dictionary";
 import type { JobQueue } from "../src/lib/queue";
 
 const BASE = process.env.TEST_DATABASE_URL ?? "postgres://folio:folio@localhost:5432/folio_test";
@@ -43,13 +44,31 @@ export async function setup() {
     async close() {},
   };
   const storage = createStorage(env);
-  const app = await buildApp({ env, db, storage, mailer, queue });
+  const lookups: string[] = [];
+  const dictionaryState = { down: false };
+  const dictionary: DictionaryProvider = {
+    name: "test",
+    async lookup(word) {
+      if (dictionaryState.down) throw new Error("dictionary unreachable");
+      lookups.push(word);
+      if (word === "zzxq") return null;
+      return {
+        word,
+        phonetic: null,
+        meanings: [{ partOfSpeech: "noun", definitions: [{ definition: `Meaning of ${word}`, example: null }] }],
+        source: { name: "Test", url: "http://x", license: "CC BY-SA 3.0", licenseUrl: "http://x" },
+      };
+    },
+  };
+  const app = await buildApp({ env, db, storage, mailer, queue, dictionary });
   return {
     app,
     db,
     mailer,
     enqueued,
     queueState,
+    lookups,
+    dictionaryState,
     async teardown() {
       await app.close();
       await client.end();

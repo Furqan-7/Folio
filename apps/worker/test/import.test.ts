@@ -137,4 +137,19 @@ describe("Standard Ebooks import", () => {
     const author = await ctx.db.query.authors.findFirst({ where: eq(authors.id, book!.authorId) });
     expect(author).toMatchObject({ deathYear: 1817, birthYear: 1775, deathYearSource: "openlibrary" });
   });
+
+  it("refuses to import the same edition twice, before downloading it", async () => {
+    let downloads = 0;
+    const url = "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/downloads/jane-austen_pride-and-prejudice.epub";
+    const original = files.get(url)!;
+    files.set(url, () => {
+      downloads++;
+      return original as Buffer;
+    });
+    const job = await newJob("standard_ebooks", "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice");
+    const out = await runImport(ctx, job.id);
+    expect(out.status).toBe("failed");
+    expect(out.error).toContain("Already in the library");
+    expect(downloads).toBe(0);
+  });
 });

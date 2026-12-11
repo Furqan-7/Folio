@@ -22,6 +22,12 @@ const OPTIONS: sanitizeHtml.IOptions = {
     "*": ["lang"],
   },
   disallowedTagsMode: "discard",
+  // Note references (Standard Ebooks marks them epub:type="noteref") become superscripts, so the
+  // number doesn't run into the word: "Verus¹", not "Verus1".
+  transformTags: {
+    a: (tagName, attribs) =>
+      /\bnoteref\b/.test(attribs["epub:type"] ?? "") || attribs.role === "doc-noteref" ? { tagName: "sup", attribs: {} } : { tagName, attribs },
+  },
   nonTextTags: ["script", "style", "textarea", "option", "noscript", "title", "head"],
   exclusiveFilter: (frame) => ["div", "section", "article", "header", "footer", "aside"].includes(frame.tag) && !frame.text.trim(),
 };

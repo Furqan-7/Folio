@@ -8,12 +8,14 @@ import { ZodError } from "zod";
 import { fieldErrors } from "@folio/shared";
 import type { Env } from "./env";
 import { SESSION_COOKIE, userForSession } from "./lib/auth";
+import type { DictionaryProvider } from "./lib/dictionary";
 import type { Mailer } from "./lib/mailer";
 import type { JobQueue } from "./lib/queue";
 import { adminRoutes } from "./routes/admin";
 import { authRoutes } from "./routes/auth";
 import { bookRoutes } from "./routes/books";
 import { fileRoutes } from "./routes/files";
+import { meRoutes } from "./routes/me";
 
 export interface Deps {
   env: Env;
@@ -21,6 +23,7 @@ export interface Deps {
   storage: Storage;
   mailer: Mailer;
   queue: JobQueue;
+  dictionary: DictionaryProvider;
 }
 
 declare module "fastify" {
@@ -107,6 +110,7 @@ export async function buildApp(deps: Deps) {
   app.get("/health", async () => ({ ok: true }));
   await app.register(authRoutes, { prefix: "/auth" });
   await app.register(bookRoutes);
+  await app.register(meRoutes, { prefix: "/me" });
   await app.register(adminRoutes, { prefix: "/admin" });
   if (deps.storage.driver === "local") await app.register(fileRoutes, { prefix: "/files" });
 

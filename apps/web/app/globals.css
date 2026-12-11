@@ -69,3 +69,114 @@ html {
   color: #e8e8e8;
   font-weight: 500;
 }
+
+/* The reader's text. Colours come from the theme as CSS variables set on the reader. */
+.reader-text {
+  color: var(--reader-fg);
+  font-kerning: normal;
+  font-variant-ligatures: common-ligatures;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  overflow-wrap: break-word;
+}
+.reader-text p {
+  margin: 0;
+}
+.reader-text p + p {
+  text-indent: 1.4em;
+}
+.reader-text h1,
+.reader-text h2,
+.reader-text h3,
+.reader-text h4 {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  margin: 0 0 1.4em;
+  text-align: center;
+}
+.reader-text h1,
+.reader-text h2 {
+  font-size: 1.45em;
+}
+.reader-text h3,
+.reader-text h4 {
+  font-size: 1.15em;
+}
+.reader-text * + h2,
+.reader-text * + h3,
+.reader-text * + h4 {
+  margin-top: 2.2em;
+}
+.reader-text blockquote {
+  margin: 1.2em 0 1.2em 1.5em;
+}
+.reader-text blockquote p + p,
+.reader-text h1 + p,
+.reader-text h2 + p,
+.reader-text h3 + p,
+.reader-text hr + p {
+  text-indent: 0;
+}
+.reader-text ul,
+.reader-text ol {
+  margin: 1em 0;
+  padding-left: 1.5em;
+}
+.reader-text ol {
+  list-style: decimal;
+}
+.reader-text ul {
+  list-style: disc;
+}
+.reader-text li + li {
+  margin-top: 0.4em;
+}
+.reader-text hr {
+  margin: 2em auto;
+  width: 30%;
+  border: 0;
+  border-top: 1px solid var(--reader-rule);
+}
+.reader-text abbr {
+  text-decoration: none;
+}
+.reader-text sup {
+  font-size: 0.65em;
+  line-height: 0;
+}
+.reader-text img {
+  max-width: 100%;
+  height: auto;
+  margin: 1.5em auto;
+}
+.reader-text table {
+  margin: 1.2em 0;
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+.reader-text td,
+.reader-text th {
+  padding: 0.3em 0.6em;
+  border-bottom: 1px solid var(--reader-rule);
+  text-align: left;
+}
+.reader-text a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--reader-rule);
+}
+.reader-text mark.folio-hl {
+  color: inherit;
+  border-radius: 2px;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--hl) calc(var(--reader-hl-alpha) * 100%), transparent);
+}
+.reader-text mark[data-color="grey"] { --hl: #9a9a9a; }
+.reader-text mark[data-color="yellow"] { --hl: #e8c95a; }
+.reader-text mark[data-color="green"] { --hl: #7fc39a; }
+.reader-text mark[data-color="blue"] { --hl: #7aa7e0; }
+.reader-text mark[data-color="pink"] { --hl: #e08fb5; }
+.reader-text ::selection {
+  background: color-mix(in srgb, #7aa7e0 40%, transparent);
+}

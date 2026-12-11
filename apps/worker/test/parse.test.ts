@@ -1,3 +1,4 @@
+import { sanitizeChapter } from "../src/epub/sanitize";
 import { describe, expect, it } from "vitest";
 import { parseEpub, EpubError } from "../src/epub/parse";
 import { displayName, gutenbergSource, parseGutenbergRdf } from "../src/sources/gutenberg";
@@ -29,6 +30,11 @@ describe("Standard Ebooks EPUB", () => {
     expect(html).toContain("<i>text</i>");
     expect(html).not.toMatch(/<script|alert\(1\)|onclick|style=|<img|<a |epub:type|href=/);
     expect(book.chapters[0]!.wordCount).toBeGreaterThan(80);
+  });
+
+  it("turns note references into superscripts", () => {
+    const html = sanitizeChapter('<p>Verus<a href="endnotes.xhtml#note-1" id="noteref-1" epub:type="noteref">1</a> and <a href="x.html">a link</a>.</p>');
+    expect(html).toBe("<p>Verus<sup>1</sup> and a link.</p>");
   });
 
   it("builds the download URL from the book URL", () => {

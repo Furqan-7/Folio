@@ -133,13 +133,17 @@ export async function parseEpub(data: Buffer, opts: { gutenberg?: boolean } = {}
   }
   if (!title) throw new EpubError("The EPUB has no title.");
 
-  const roleOf = (node: unknown) => attr(node, "role") ?? refines(attr(node, "id"), "role")[0];
+  // A person can carry several roles (Standard Ebooks lists "ann", "aut", "dto"... in any order).
+  const rolesOf = (node: unknown) => {
+    const opf2 = attr(node, "role");
+    return opf2 ? [opf2] : refines(attr(node, "id"), "role");
+  };
   const authors = list(metadata.creator)
-    .filter((c) => !roleOf(c) || roleOf(c) === "aut")
+    .filter((c) => rolesOf(c).length === 0 || rolesOf(c).includes("aut"))
     .map((c) => text(c))
     .filter(Boolean);
   const translators = [...list(metadata.creator), ...list(metadata.contributor)]
-    .filter((c) => roleOf(c) === "trl")
+    .filter((c) => rolesOf(c).includes("trl"))
     .map((c) => text(c))
     .filter(Boolean);
   const language = text(list(metadata.language)[0]) || "en";

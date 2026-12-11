@@ -35,7 +35,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="max-w-[680px]">
-      <SectionHeading as="h1" title={`Hi, ${me.name.split(" ")[0]}.`} sub="The library is on its way." lead="Reading, listening and streaks open in the next part of the build. Your account is ready for them." />
+      <SectionHeading as="h1" title={`Hi, ${me.name.split(" ")[0]}.`} sub="Your account." />
 
       <div className="mt-10 space-y-4">
         {notice && <FormAlert tone={notice.tone}>{notice.text}</FormAlert>}
@@ -62,7 +62,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <section className="mt-14">
         <h2 className="text-[15.5px] font-medium tracking-[-0.01em] text-white">Devices</h2>
         <p className="mt-1.5 text-[13px] leading-5 text-[#8a8a8a]">Lost a phone or used a shared computer? Sign out everywhere at once.</p>
-        <div className="mt-4">
+        <div className="mt-4 flex flex-wrap gap-3">
+          <SignOutButton />
           <SignOutButton everywhere />
         </div>
       </section>

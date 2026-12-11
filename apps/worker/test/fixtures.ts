@@ -20,7 +20,7 @@ export async function standardEbooksEpub(opts: { translator?: string } = {}) {
   zip.file("mimetype", "application/epub+zip");
   zip.file("META-INF/container.xml", container);
   const contributor = opts.translator
-    ? `<dc:contributor id="translator">${opts.translator}</dc:contributor><meta property="role" refines="#translator" scheme="marc:relators">trl</meta>`
+    ? `<dc:contributor id="translator">${opts.translator}</dc:contributor><meta property="role" refines="#translator" scheme="marc:relators">ann</meta><meta property="role" refines="#translator" scheme="marc:relators">trl</meta>`
     : "";
   zip.file(
     "epub/content.opf",
@@ -31,6 +31,7 @@ export async function standardEbooksEpub(opts: { translator?: string } = {}) {
     <dc:title id="title">Pride and Prejudice</dc:title>
     <meta property="title-type" refines="#title">main</meta>
     <dc:creator id="author">Jane Austen</dc:creator>
+    <meta property="role" refines="#author" scheme="marc:relators">ann</meta>
     <meta property="role" refines="#author" scheme="marc:relators">aut</meta>
     ${contributor}
     <dc:language>en-GB</dc:language>
