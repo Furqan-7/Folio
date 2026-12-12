@@ -26,6 +26,13 @@ const schema = z.object({
   S3_ENDPOINT: z.string().optional(),
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
+  /** Claude for "Ask the book" and passage explanations. */
+  ANTHROPIC_API_KEY: z.string().optional().transform((v) => v || undefined),
+  AI_MODEL: z.string().default("claude-opus-5-5"),
+  /** Embeddings for Ask the book: the same provider the worker indexed with. */
+  VOYAGE_API_KEY: z.string().optional().transform((v) => v || undefined),
+  OPENAI_API_KEY: z.string().optional().transform((v) => v || undefined),
+  EMBEDDINGS_PROVIDER: z.enum(["voyage", "openai", ""]).optional().transform((v) => v || undefined),
   /** Behind the Next.js proxy or a load balancer, trust X-Forwarded-For for client IPs. */
   TRUST_PROXY: bool,
 });

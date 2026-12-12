@@ -25,6 +25,11 @@ const schema = z.object({
   OPENAI_TTS_MODEL: z.string().default("tts-1"),
   ELEVENLABS_API_KEY: z.string().optional().transform((v) => v || undefined),
   ELEVENLABS_MODEL: z.string().default("eleven_multilingual_v2"),
+  // Summaries, takeaways and characters (Claude), and the Ask the book index (embeddings).
+  ANTHROPIC_API_KEY: z.string().optional().transform((v) => v || undefined),
+  AI_MODEL: z.string().default("claude-opus-5-5"),
+  VOYAGE_API_KEY: z.string().optional().transform((v) => v || undefined),
+  EMBEDDINGS_PROVIDER: z.enum(["voyage", "openai", ""]).optional().transform((v) => v || undefined),
   OPEN_LIBRARY_LOOKUP: z
     .enum(["true", "false", "1", "0", ""])
     .default("true")

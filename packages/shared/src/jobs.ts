@@ -2,6 +2,7 @@
 export const QUEUES = {
   import: "import",
   audio: "audio",
+  ai: "ai",
 } as const;
 
 export interface ImportJobData {
@@ -26,4 +27,9 @@ export function redisConnection(url: string) {
 export interface AudioJobData {
   /** Row id in audio_jobs. */
   audioJobId: string;
+}
+
+export interface AiJobData {
+  /** Row id in ai_jobs. */
+  aiJobId: string;
 }

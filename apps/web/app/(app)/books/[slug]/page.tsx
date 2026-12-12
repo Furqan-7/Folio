@@ -102,6 +102,9 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
             <div className="mt-8 max-w-[620px] rounded-[10px] border border-[#232323] bg-[#141414] p-5">
               <p className="font-mono text-[10.5px] text-[#666]">Summary · written by Folio, reviewed before publishing</p>
               <p className="mt-2 text-[13.5px] leading-6 text-[#d0d0d0]">{book.summaryPreview}</p>
+              <Link href={`/books/${book.slug}/summary`} className="mt-4 inline-block text-[12.5px] font-medium text-white underline decoration-[#444] underline-offset-[3px] hover:decoration-[#999]">
+                Summaries and key takeaways
+              </Link>
             </div>
           )}
           {book.genres.length > 0 && (

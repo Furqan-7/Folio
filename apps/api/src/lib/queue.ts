@@ -1,9 +1,10 @@
-import { QUEUES, redisConnection, type AudioJobData, type ImportJobData } from "@folio/shared";
+import { QUEUES, redisConnection, type AiJobData, type AudioJobData, type ImportJobData } from "@folio/shared";
 import { Queue } from "bullmq";
 
 export interface JobQueue {
   enqueueImport(data: ImportJobData): Promise<void>;
   enqueueAudio(data: AudioJobData): Promise<void>;
+  enqueueAi(data: AiJobData): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -23,6 +24,10 @@ export function createJobQueue(redisUrl: string): JobQueue {
     async enqueueAudio(data) {
       // Audio jobs resume where they stopped, so retries are cheap; give rate limits room.
       await get(QUEUES.audio).add("generate-audio", data, { ...RETRIES, attempts: 5, backoff: { type: "exponential", delay: 60_000 } });
+    },
+    async enqueueAi(data) {
+      // AI jobs also keep finished steps across retries.
+      await get(QUEUES.ai).add("ai", data, { ...RETRIES, attempts: 5, backoff: { type: "exponential", delay: 60_000 } });
     },
     async close() {
       await Promise.all([...queues.values()].map((q) => q.close()));

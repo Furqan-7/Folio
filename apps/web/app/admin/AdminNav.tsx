@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/admin/books", label: "Books" },
   { href: "/admin/imports", label: "Imports" },
   { href: "/admin/audio", label: "Audio" },
+  { href: "/admin/review", label: "Review" },
 ];
 
 export function AdminNav() {

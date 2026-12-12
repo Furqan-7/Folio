@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { Bookmark, BookDetail, Highlight, UserBook } from "../../lib/library";
 import { apiGet, requireMe } from "../../lib/server";
+import type { Recap } from "./Companion";
 import { Reader, type ReaderSettings } from "./Reader";
 
 const API_URL = process.env.API_URL ?? "http://localhost:4000";
@@ -31,9 +32,11 @@ export default async function ReadPage({ params, searchParams }: { params: Promi
   const { book, chapters } = detail.data;
   if (chapters.length === 0) notFound();
 
-  const [state, prefs] = await Promise.all([
+  const [state, prefs, recap] = await Promise.all([
     apiGet<{ shelf: UserBook | null; highlights: Highlight[]; bookmarks: Bookmark[] }>(`/me/books/${book.id}/state`),
     apiGet<{ reader: ReaderSettings }>("/me/preferences"),
+    // Only when opening the book where you left it, not when jumping to a chapter.
+    q.ch ? Promise.resolve(null) : apiGet<Recap | { show: false }>(`/books/${encodeURIComponent(slug)}/recap`),
   ]);
   const shelf = state.data?.shelf ?? null;
   const asked = Number(q.ch);
@@ -47,6 +50,7 @@ export default async function ReadPage({ params, searchParams }: { params: Promi
     <Reader
       book={{ id: book.id, slug: book.slug, title: book.title, author: book.author.name, wordCount: book.wordCount, language: book.language }}
       autoListen={q.listen === "1"}
+      recap={recap?.data && recap.data.show ? recap.data : null}
       chapters={chapters.map(({ id, number, title, wordCount }) => ({ id, number, title, wordCount }))}
       chapter={{ id: chapter.id, number: chapter.number, title: chapter.title, wordCount: chapter.wordCount }}
       html={html}

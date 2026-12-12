@@ -8,6 +8,7 @@ import { usePlayer } from "../../components/player/PlayerProvider";
 import { api } from "../../lib/client";
 import { duration, WORDS_PER_MINUTE, type Bookmark, type Highlight, type HighlightColor, type Shelf } from "../../lib/library";
 import { blockAt, blocks, HIGHLIGHT_SWATCH, offsetAtY, offsetOf, rangeFor, singleWord, wrapRange } from "./highlights";
+import { CompanionPanel, RecapCard, type CompanionTab, type ExplainRequest, type Recap } from "./Companion";
 import { Dictionary } from "./Dictionary";
 import { SettingsPanel, THEMES } from "./SettingsPanel";
 
@@ -52,9 +53,11 @@ export function Reader({
   initialBookmarks,
   initialSettings,
   autoListen = false,
+  recap = null,
 }: {
   book: { id: string; slug: string; title: string; author: string; wordCount: number; language: string };
   autoListen?: boolean;
+  recap?: Recap | null;
   chapters: ChapterInfo[];
   chapter: ChapterInfo;
   html: string | null;
@@ -74,7 +77,10 @@ export function Reader({
   const [settings, setSettings] = useState<ReaderSettings>(initialSettings ?? DEFAULTS);
   const [highlights, setHighlights] = useState(initialHighlights);
   const [bookmarks, setBookmarks] = useState(initialBookmarks);
-  const [panel, setPanel] = useState<"contents" | "settings" | null>(null);
+  const [panel, setPanel] = useState<"contents" | "settings" | "companion" | null>(null);
+  const [companionTab, setCompanionTab] = useState<CompanionTab>("ask");
+  const [explain, setExplain] = useState<ExplainRequest | null>(null);
+  const [showRecap, setShowRecap] = useState(!!recap);
   const [pop, setPop] = useState<Popover>(null);
   const [barsHidden, setBarsHidden] = useState(false);
   const [fraction, setFraction] = useState(0);
@@ -466,6 +472,23 @@ export function Reader({
               <rect x="12" y="10.5" width="3.5" height="5" rx="1.2" fill={listening ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.3" />
             </svg>
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setExplain(null);
+              setCompanionTab("ask");
+              setPanel(panel === "companion" ? null : "companion");
+            }}
+            className={iconBtn}
+            style={{ color: theme.muted }}
+            aria-expanded={panel === "companion"}
+            aria-label="Ask the book, people and places"
+          >
+            <svg width="17" height="17" viewBox="0 0 18 18" fill="none" aria-hidden>
+              <path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5v6a1.5 1.5 0 0 1-1.5 1.5H8l-3.2 2.6c-.3.3-.8 0-.8-.4V12h0a1 1 0 0 1-1-1V4.5Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+              <path d="M6.5 7.5h5M6.5 9.5h3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+            </svg>
+          </button>
           <button type="button" onClick={() => setPanel(panel === "settings" ? null : "settings")} className={iconBtn} style={{ color: theme.muted }} aria-expanded={panel === "settings"} aria-label="Reading settings">
             <span className="text-[14px] font-medium">Aa</span>
           </button>
@@ -493,6 +516,18 @@ export function Reader({
         />
       )}
 
+      {panel === "companion" && (
+        <CompanionPanel
+          slug={book.slug}
+          chapter={{ number: chapter.number, title: chapter.title }}
+          theme={theme}
+          initialTab={companionTab}
+          explain={explain}
+          onGo={go}
+          onClose={() => setPanel(null)}
+        />
+      )}
+
       {/* Text */}
       <main className="px-5 pb-40 pt-[104px] sm:px-8">
         <article
@@ -504,6 +539,7 @@ export function Reader({
             lineHeight: settings.lineHeight,
           }}
         >
+          {recap && showRecap && <RecapCard recap={recap} theme={theme} onClose={() => setShowRecap(false)} />}
           <p className="mb-10 font-mono text-[11px] uppercase tracking-[0.06em]" style={{ color: theme.muted, fontFamily: "var(--font-mono)" }}>
             Chapter {chapter.number} of {chapters.length} · {duration(chapter.wordCount / WORDS_PER_MINUTE)}
           </p>
@@ -592,6 +628,19 @@ export function Reader({
           <Divider theme={theme} />
           <ToolButton onClick={() => addHighlight("yellow", true)}>Note</ToolButton>
           {pop.word && <ToolButton onClick={() => setPop({ kind: "define", word: pop.word! })}>Define</ToolButton>}
+          {!pop.word && (
+            <ToolButton
+              onClick={() => {
+                setExplain({ chapter: chapter.number, start: pop.start, end: pop.end, text: pop.quote.trim().slice(0, 2000) });
+                setCompanionTab("ask");
+                setPanel("companion");
+                window.getSelection()?.removeAllRanges();
+                setPop(null);
+              }}
+            >
+              Explain
+            </ToolButton>
+          )}
           <ToolButton
             onClick={() => {
               navigator.clipboard?.writeText(`“${pop.quote.trim()}” — ${book.title}, ${book.author}`);

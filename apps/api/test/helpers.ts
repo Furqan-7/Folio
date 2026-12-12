@@ -3,6 +3,7 @@ import { createStorage } from "@folio/storage";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { AiError, type Embedder, type Llm } from "@folio/ai";
 import { buildApp } from "../src/app";
 import { loadEnv } from "../src/env";
 import { memoryMailer } from "../src/lib/mailer";
@@ -45,7 +46,37 @@ export async function setup() {
       if (queueState.down) throw new Error("connect ECONNREFUSED 127.0.0.1:6379");
       enqueued.push(d.audioJobId);
     },
+    async enqueueAi(d) {
+      if (queueState.down) throw new Error("connect ECONNREFUSED 127.0.0.1:6379");
+      enqueued.push(d.aiJobId);
+    },
     async close() {},
+  };
+  // Stand-ins for Claude and the embeddings provider. Each vector marks the passage's chapter
+  // number, and the question's vector points at the chapter named in it ("chapter 2" -> 2).
+  const aiState = { prompts: [] as string[], systems: [] as string[], answer: { answer: "Because of the ball.", sources: [1] }, down: false };
+  const llm: Llm = {
+    name: "Fake Claude",
+    async text(req) {
+      if (aiState.down) throw new AiError("Claude is rate limiting Folio. Try again in a minute.", true);
+      aiState.prompts.push(req.prompt);
+      aiState.systems.push(req.system);
+      return { text: "In plain words: this passage means something simple.", usage: { inputTokens: 1, outputTokens: 1 } };
+    },
+    async json(req) {
+      if (aiState.down) throw new AiError("Claude is rate limiting Folio. Try again in a minute.", true);
+      aiState.prompts.push(req.prompt);
+      aiState.systems.push(req.system);
+      return { data: aiState.answer as never, usage: { inputTokens: 1, outputTokens: 1 } };
+    },
+  };
+  const unit = (k: number) => Array.from({ length: 1024 }, (_, i) => (i === k ? 1 : 0));
+  const embedder: Embedder = {
+    name: "Fake",
+    model: "fake-1",
+    async embed(texts) {
+      return { vectors: texts.map((t) => unit(Number(/chapter (\d+)/i.exec(t)?.[1] ?? 0))), tokens: 1 };
+    },
   };
   const storage = createStorage(env);
   const lookups: string[] = [];
@@ -64,7 +95,7 @@ export async function setup() {
       };
     },
   };
-  const app = await buildApp({ env, db, storage, mailer, queue, dictionary });
+  const app = await buildApp({ env, db, storage, mailer, queue, dictionary, llm, embedder });
   return {
     app,
     db,
@@ -73,6 +104,9 @@ export async function setup() {
     queueState,
     lookups,
     dictionaryState,
+    aiState,
+    storage,
+    unit,
     async teardown() {
       await app.close();
       await client.end();

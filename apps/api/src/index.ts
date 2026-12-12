@@ -1,3 +1,4 @@
+import { claude, embedderFromEnv } from "@folio/ai";
 import { createDb } from "@folio/db";
 import { createStorage } from "@folio/storage";
 import { buildApp } from "./app";
@@ -12,7 +13,10 @@ const storage = createStorage(env);
 const queue = createJobQueue(env.REDIS_URL);
 const mailer = createMailer({ smtpUrl: env.SMTP_URL, from: env.MAIL_FROM, log: (m) => console.log(m) });
 
-const app = await buildApp({ env, db, storage, mailer, queue, dictionary: freeDictionary() });
+const app = await buildApp({ env, db, storage, mailer, queue, dictionary: freeDictionary(),
+  llm: env.ANTHROPIC_API_KEY ? claude({ apiKey: env.ANTHROPIC_API_KEY, model: env.AI_MODEL }) : null,
+  embedder: embedderFromEnv(env),
+});
 
 const close = async () => {
   await app.close();

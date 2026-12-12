@@ -12,7 +12,10 @@ import type { DictionaryProvider } from "./lib/dictionary";
 import type { Mailer } from "./lib/mailer";
 import type { JobQueue } from "./lib/queue";
 import { adminRoutes } from "./routes/admin";
+import type { Embedder, Llm } from "@folio/ai";
+import { adminAiRoutes } from "./routes/admin-ai";
 import { adminAudioRoutes } from "./routes/admin-audio";
+import { aiRoutes } from "./routes/ai";
 import { authRoutes } from "./routes/auth";
 import { bookRoutes } from "./routes/books";
 import { fileRoutes } from "./routes/files";
@@ -25,6 +28,9 @@ export interface Deps {
   mailer: Mailer;
   queue: JobQueue;
   dictionary: DictionaryProvider;
+  /** null when ANTHROPIC_API_KEY isn't set: Ask the book and Explain answer 503. */
+  llm: Llm | null;
+  embedder: Embedder | null;
 }
 
 declare module "fastify" {
@@ -114,6 +120,8 @@ export async function buildApp(deps: Deps) {
   await app.register(meRoutes, { prefix: "/me" });
   await app.register(adminRoutes, { prefix: "/admin" });
   await app.register(adminAudioRoutes, { prefix: "/admin" });
+  await app.register(adminAiRoutes, { prefix: "/admin" });
+  await app.register(aiRoutes);
   if (deps.storage.driver === "local") await app.register(fileRoutes, { prefix: "/files" });
 
   return app;

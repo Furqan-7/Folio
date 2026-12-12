@@ -21,6 +21,8 @@ export interface PlanLimits {
   voices: "basic" | "premium";
   summaryLengths: readonly SummaryLength[];
   askTheBook: Allowance;
+  /** Questions to "Ask the book" and passage explanations per day. null: no limit. */
+  askPerDay: number | null;
   downloads: Allowance;
   streaksAndGoals: Allowance;
 }
@@ -44,6 +46,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     voices: "basic",
     summaryLengths: ["short"],
     askTheBook: "limited",
+    askPerDay: 10,
     downloads: "limited",
     streaksAndGoals: "yes",
   },
@@ -56,6 +59,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     voices: "premium",
     summaryLengths: ["short", "long", "chapter"],
     askTheBook: "unlimited",
+    askPerDay: null,
     downloads: "unlimited",
     streaksAndGoals: "yes",
   },

@@ -1,7 +1,9 @@
 import { createDb } from "@folio/db";
-import { QUEUES, redisConnection, type AudioJobData, type ImportJobData } from "@folio/shared";
+import { claude, embedderFromEnv } from "@folio/ai";
+import { QUEUES, redisConnection, type AiJobData, type AudioJobData, type ImportJobData } from "@folio/shared";
 import { createStorage } from "@folio/storage";
 import { Worker } from "bullmq";
+import { runAi } from "./ai/run";
 import { runAudio } from "./audio/run";
 import { elevenLabsTts, openAiTts } from "./audio/tts";
 import { loadEnv } from "./env";
@@ -57,8 +59,29 @@ const audioWorker = new Worker<AudioJobData>(
 audioWorker.on("ready", () => console.log("[worker] waiting for audio jobs"));
 audioWorker.on("error", (err) => console.error("[worker]", err));
 
+const aiCtx = {
+  db,
+  storage: ctx.storage,
+  llm: env.ANTHROPIC_API_KEY ? claude({ apiKey: env.ANTHROPIC_API_KEY, model: env.AI_MODEL }) : null,
+  embedder: embedderFromEnv(env),
+  tts: audioCtx.providers,
+};
+const aiWorker = new Worker<AiJobData>(
+  QUEUES.ai,
+  async (job) => {
+    const last = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+    const outcome = await runAi(aiCtx, job.data.aiJobId, last);
+    console.log(`[ai] ${job.data.aiJobId}: ${outcome.status}${outcome.error ? ` (${outcome.error})` : ""}`);
+    if (outcome.status === "retry") throw new Error(outcome.error);
+    return outcome;
+  },
+  { connection: redisConnection(env.REDIS_URL), concurrency: 1 },
+);
+aiWorker.on("ready", () => console.log("[worker] waiting for AI jobs"));
+aiWorker.on("error", (err) => console.error("[worker]", err));
+
 const close = async () => {
-  await Promise.all([worker.close(), audioWorker.close()]);
+  await Promise.all([worker.close(), audioWorker.close(), aiWorker.close()]);
   await client.end();
   process.exit(0);
 };

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { BookStatus, ImportStatus } from "./types";
+import type { BookStatus, ImportStatus, ReviewStatus } from "./types";
 
 export const SOURCE_LABEL: Record<string, string> = {
   standard_ebooks: "Standard Ebooks",
@@ -10,7 +10,9 @@ export const SOURCE_LABEL: Record<string, string> = {
   submission: "Submission",
 };
 
-const STATUS_LOOK: Record<BookStatus | ImportStatus, { label: string; cls: string }> = {
+const STATUS_LOOK: Record<BookStatus | ImportStatus | ReviewStatus, { label: string; cls: string }> = {
+  in_review: { label: "In review", cls: "border-dashed border-[#7a7a7a] text-[#e8e8e8]" },
+  rejected: { label: "Rejected", cls: "border-[#6a3a3a] text-[#e3a9a9]" },
   draft: { label: "Draft", cls: "border-[#333] text-[#9a9a9a]" },
   published: { label: "Published", cls: "border-[#e8e8e8] text-white" },
   unpublished: { label: "Unpublished", cls: "border-dashed border-[#3a3a3a] text-[#7a7a7a]" },
@@ -21,7 +23,7 @@ const STATUS_LOOK: Record<BookStatus | ImportStatus, { label: string; cls: strin
   failed: { label: "Failed", cls: "border-[#6a3a3a] text-[#e3a9a9]" },
 };
 
-export function StatusPill({ status }: { status: BookStatus | ImportStatus }) {
+export function StatusPill({ status }: { status: BookStatus | ImportStatus | ReviewStatus }) {
   const s = STATUS_LOOK[status];
   return <span className={`inline-flex whitespace-nowrap rounded-full border px-2 py-[2px] text-[10.5px] ${s.cls}`}>{s.label}</span>;
 }

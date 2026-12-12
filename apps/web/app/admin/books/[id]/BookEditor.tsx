@@ -5,6 +5,7 @@ import { Field, FormAlert } from "../../../components/forms/Fields";
 import { inputBase } from "../../../components/forms/styles";
 import { api } from "../../../lib/client";
 import type { BookDetail, Genre } from "../../types";
+import { AiPanel } from "./AiPanel";
 import { AudioPanel } from "./AudioPanel";
 import { PageHead, Panel, SOURCE_LABEL, StatusPill, when } from "../../ui";
 
@@ -276,6 +277,8 @@ export function BookEditor({ initial, genres }: { initial: BookDetail; genres: G
               </div>
             </div>
           </Panel>
+
+          <AiPanel bookId={book.id} />
 
           <AudioPanel bookId={book.id} publishable={!!rc?.publishable && book.status !== "taken_down"} />
 

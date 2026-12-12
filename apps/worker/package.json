@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@folio/ai": "workspace:*",
     "@folio/db": "workspace:*",
     "@folio/shared": "workspace:*",
     "@folio/storage": "workspace:*",

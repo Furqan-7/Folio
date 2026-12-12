@@ -16,8 +16,9 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  vector,
 } from "drizzle-orm/pg-core";
-import type { RightsCheck } from "@folio/shared";
+import type { AiJobKind, InsightKind, RightsCheck } from "@folio/shared";
 
 /*
  * The 14 core tables from the spec, the two submission tables, and the tables auth and the import
@@ -264,10 +265,78 @@ export const summaries = pgTable(
     audioUrl: text(),
     status: reviewStatusEnum().notNull().default("draft"),
     reviewedByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
+    /** Runs of words the draft shares with the book, found by the copying check. */
+    copiedRuns: jsonb().$type<string[]>().notNull().default([]),
+    audioDurationSec: real(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [index().on(t.bookId, t.length)],
+);
+
+/** Key takeaways and the character and place list, one row per kind and version. Reviewed like summaries. */
+export const bookInsights = pgTable(
+  "book_insights",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: "cascade" }),
+    kind: text().$type<InsightKind>().notNull(),
+    data: jsonb().$type<unknown[]>().notNull(),
+    status: reviewStatusEnum().notNull().default("draft"),
+    reviewedByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
+    copiedRuns: jsonb().$type<string[]>().notNull().default([]),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.bookId, t.kind)],
+);
+
+/** Passages of a book with their embeddings: the index "Ask the book" searches. */
+export const bookChunks = pgTable(
+  "book_chunks",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: "cascade" }),
+    chapterId: uuid()
+      .notNull()
+      .references(() => chapters.id, { onDelete: "cascade" }),
+    chapterNumber: smallint().notNull(),
+    /** Character offsets into the chapter's text, as the reader counts them. */
+    start: integer().notNull(),
+    end: integer().notNull(),
+    text: text().notNull(),
+    embedding: vector({ dimensions: 1024 }).notNull(),
+    model: text().notNull(),
+  },
+  (t) => [
+    index().on(t.bookId, t.chapterNumber),
+    index("book_chunks_embedding_idx").using("hnsw", t.embedding.op("vector_cosine_ops")),
+  ],
+);
+
+/** Questions to the book and their answers. */
+export const askMessages = pgTable(
+  "ask_messages",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: "cascade" }),
+    kind: text().$type<"ask" | "explain">().notNull().default("ask"),
+    question: text().notNull(),
+    answer: text().notNull(),
+    sources: jsonb().$type<{ chapter: number; chapterTitle: string; start: number; end: number; excerpt: string }[]>().notNull().default([]),
+    upToChapter: smallint().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.userId, t.bookId, t.createdAt), index().on(t.userId, t.createdAt)],
 );
 
 // ─── Reading activity ───────────────────────────────────────────────────────
@@ -505,6 +574,30 @@ export const audioJobs = pgTable(
   (t) => [index().on(t.createdAt), index().on(t.bookId)],
 );
 
+export const aiJobs = pgTable(
+  "ai_jobs",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: "cascade" }),
+    kind: text().$type<AiJobKind>().notNull(),
+    params: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+    status: importStatusEnum().notNull().default("queued"),
+    stepsDone: smallint().notNull().default(0),
+    stepsTotal: smallint().notNull().default(0),
+    /** Tokens or characters sent to and received from providers: what the job is billed on. */
+    inputTokens: integer().notNull().default(0),
+    outputTokens: integer().notNull().default(0),
+    error: text(),
+    log: jsonb().$type<ImportLogEntry[]>().notNull().default([]),
+    createdByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.createdAt), index().on(t.bookId)],
+);
+
 export const importJobs = pgTable(
   "import_jobs",
   {
@@ -531,3 +624,6 @@ export type Chapter = typeof chapters.$inferSelect;
 export type ImportJob = typeof importJobs.$inferSelect;
 export type Genre = typeof genres.$inferSelect;
 export type AudioJob = typeof audioJobs.$inferSelect;
+export type AiJob = typeof aiJobs.$inferSelect;
+export type Summary = typeof summaries.$inferSelect;
+export type BookInsight = typeof bookInsights.$inferSelect;

@@ -22,9 +22,11 @@ Built so far, following the spec's build order:
 | | Reader | Chapters, contents, themes (dark, sepia, light), fonts, size, spacing, width; position saved and restored to the paragraph; highlights in four colours with notes; bookmarks; dictionary; notes page with Markdown export |
 | 3 Listen | Player | AI narration (OpenAI and ElevenLabs voices, generated per book by an admin) or the device's own voice for any book; the sentence being read is highlighted and kept in view; speed, ±15 s, chapters, sleep timer, autoplay next chapter; keeps playing across pages with a mini player; lock-screen controls; listening position saved |
 | | Admin | Per-book audio panel (generate, finish, remove a voice), audio jobs page with retry. Narration is refused until a book passes its rights check |
+| 4 AI | Summaries | 1-minute, 15-minute and chapter-by-chapter summaries plus key takeaways, written by Claude from the book's text in Folio's own words; every one waits in a review queue until an admin publishes it; runs of 12+ words copied from the book are flagged; published summaries can be narrated. 15-minute and chapter summaries are Premium (from `PLAN_LIMITS`) |
+| | Reading companion | Ask the book (answers from passages up to the reader's chapter, with links back to them, and a daily allowance on the free plan), Explain on any selection, people and places list that only shows names already met, and a "previously" recap after three days away |
+| | Admin | AI panel per book (write summaries, build the Ask index, progress), review queue, summary and takeaway / character editors with publish and reject, AI jobs with token counts and retry |
 
-Not built yet: AI summaries and Ask the book (phase 4), streaks, stats and the mobile app (phase 5),
-social, payments and Wrapped (phase 6).
+Not built yet: streaks, stats and the mobile app (phase 5), social, payments and Wrapped (phase 6).
 
 ## Layout
 
@@ -110,6 +112,22 @@ spread over each chunk by sentence length; ElevenLabs returns exact timings. Wit
 listeners still get their device's voice. If public files are served from another origin (a CDN),
 allow CORS GET from the web app's origin so the player can read the timing files.
 
+### AI
+
+Set these for **both the API and the worker**:
+
+- `ANTHROPIC_API_KEY` turns on summaries, Ask the book and Explain. `AI_MODEL` picks the Claude
+  model (default `claude-opus-5-5`).
+- `VOYAGE_API_KEY` (or `OPENAI_API_KEY`, which narration may already use) turns on the passage
+  index Ask the book searches. Set `EMBEDDINGS_PROVIDER=voyage` or `openai` when both keys are set
+  and you want the second. Changing provider means rebuilding each book's index.
+
+Then open a published book in the admin panel and use its "Summaries and Ask the book" panel: "Write"
+drafts everything for review (one Claude call per chapter plus four for the whole book),
+"Build" makes the Ask index. Nothing the AI writes about a book is shown to readers until someone
+publishes it from the review queue. Answers in Ask the book and Explain go straight to the reader and
+say they are AI-written.
+
 ## Commands
 
 | Command | What it does |
@@ -131,6 +149,9 @@ allow CORS GET from the web app's origin so the player can read the timing files
   can be retried from the admin panel.
 - **Narration** jobs retry rate limits and provider outages five times, a minute apart, and keep the
   chapters already done. The admin audio page shows characters sent to the provider for each job.
+- **AI** jobs retry rate limits and outages five times, a minute apart; summary jobs keep the chapters
+  already done. The review page lists input and output tokens per job. The free plan's daily
+  question allowance (`askPerDay` in `PLAN_LIMITS`, 10 for now) resets at midnight IST.
 
 ## Before launch
 

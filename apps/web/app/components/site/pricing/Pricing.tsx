@@ -11,7 +11,7 @@ export function Pricing() {
   const p = useScrollProgress(ref, { from: 0.9, to: 0.35 });
 
   return (
-    <section className={container}>
+    <section id="pricing" className={`${container} scroll-mt-24`}>
       <SectionHeading
         center
         title="Free to read."

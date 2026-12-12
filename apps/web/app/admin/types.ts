@@ -115,3 +115,66 @@ export interface AudioCoverage {
   voices: { id: string; label: string; provider: string; accent: string; gender: string; tier: "basic" | "premium"; chapters: number; seconds: number }[];
   jobs: AudioJobRow[];
 }
+
+export type ReviewStatus = "draft" | "in_review" | "published" | "rejected";
+
+export interface AiJobRow {
+  id: string;
+  bookId: string;
+  bookTitle?: string;
+  kind: "summaries" | "index" | "summary_audio";
+  status: ImportStatus;
+  stepsDone: number;
+  stepsTotal: number;
+  inputTokens: number;
+  outputTokens: number;
+  error: string | null;
+  log?: { at: string; level: "info" | "warn" | "error"; message: string }[];
+  createdAt: string;
+}
+
+export interface BookAi {
+  summaries: {
+    id: string;
+    length: "short" | "long" | "chapter";
+    status: ReviewStatus;
+    words: number;
+    copied: number;
+    audioUrl: string | null;
+    chapterNumber: number | null;
+    chapterTitle: string | null;
+    updatedAt: string;
+  }[];
+  insights: { id: string; kind: "takeaways" | "companion"; status: ReviewStatus; items: number; copied: number; updatedAt: string }[];
+  index: { passages: number; models: string[] };
+  jobs: AiJobRow[];
+}
+
+export interface ReviewQueue {
+  summaries: { id: string; bookId: string; bookTitle: string; length: "short" | "long" | "chapter"; chapterNumber: number | null; status: ReviewStatus; copied: number; updatedAt: string }[];
+  insights: { id: string; bookId: string; bookTitle: string; kind: "takeaways" | "companion"; status: ReviewStatus; copied: number; updatedAt: string }[];
+}
+
+export interface SummaryDetail {
+  summary: {
+    id: string;
+    bookId: string;
+    length: "short" | "long" | "chapter";
+    text: string;
+    status: ReviewStatus;
+    copiedRuns: string[];
+    audioUrl: string | null;
+    updatedAt: string;
+  };
+  bookTitle: string;
+  bookSlug: string;
+  chapterNumber: number | null;
+  chapterTitle: string | null;
+}
+
+export interface InsightDetail {
+  insight: { id: string; bookId: string; kind: "takeaways" | "companion"; data: unknown; status: ReviewStatus; copiedRuns: string[]; updatedAt: string };
+  bookTitle: string;
+  bookSlug: string;
+  chapters: number;
+}
