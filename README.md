@@ -25,11 +25,12 @@ Built so far, following the spec's build order:
 | 4 AI | Summaries | 1-minute, 15-minute and chapter-by-chapter summaries plus key takeaways, written by Claude from the book's text in Folio's own words; every one waits in a review queue until an admin publishes it; runs of 12+ words copied from the book are flagged; published summaries can be narrated. 15-minute and chapter summaries are Premium (from `PLAN_LIMITS`) |
 | | Reading companion | Ask the book (answers from passages up to the reader's chapter, with links back to them, and a daily allowance on the free plan), Explain on any selection, people and places list that only shows names already met, and a "previously" recap after three days away |
 | | Admin | AI panel per book (write summaries, build the Ask index, progress), review queue, summary and takeaway / character editors with publish and reject, AI jobs with token counts and retry |
-
 | 5 Habit | Habit | Reading and listening time counted from heartbeats (only while the page is in front and in use, or audio plays), streaks with freezes, a year heatmap with a table view, daily and yearly goals, 13 badges, all-time stats, onboarding (genres, daily minutes, yearly goal) |
 | | Notifications | Daily reminder at the reader's time, evening streak alert, new books in genres or authors the reader likes, badge notices; in-app inbox, push to phones (Expo) and email, each switchable in Settings |
 | | Offline | Web: download up to the plan's number of books (free 3) into the browser for reading and listening with no connection; reading time is kept and sent later. Mobile: the same, saved on the phone, Wi-Fi only by default |
 | | Mobile app | Expo (iOS and Android) in `apps/mobile`: sign in (email or Google), home with streak and today, explore and search, library with shelves and downloads, book pages, reader with position sync, player with lock-screen controls (or the phone's voice), progress with heatmap and badges, notifications, settings, push registration |
+| 6 Grow | Accounts | Settings for profile (name, username, photo, bio, favourite genres, public or private), password (change, or add one to a Google account; other devices signed out), reading and listening defaults, privacy (share reading activity or not), download all your data as JSON, delete your account |
+| | People | Public profiles at `/u/<username>` (streak, heatmap, time, shelves, reviews, badges), follow and unfollow, followers and following lists, find readers by name |
 
 Not built yet: social, payments and Wrapped (phase 6). The mobile app has not been released to the
 App Store or Google Play: that needs your Apple and Google developer accounts (see "Mobile app").

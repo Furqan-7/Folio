@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { FormAlert } from "../../components/forms/Fields";
 import { ButtonLink, Pill, SectionHeading } from "../../components/site/ui";
 import { requireMe } from "../../lib/server";
 import { ResendLink } from "../../(auth)/verify-email/VerifyEmail";
 import { SignOutButton } from "../SignOut";
+import { Avatar } from "../../components/people/Avatar";
 
 export const metadata: Metadata = { title: "Your account", robots: { index: false } };
 
@@ -20,6 +22,21 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const rows: { label: string; value: React.ReactNode }[] = [
     { label: "Name", value: me.name },
     {
+      label: "Profile",
+      value: me.username ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <Link href={`/u/${me.username}`} className="underline decoration-[#444] underline-offset-[3px] hover:text-white">
+            @{me.username}
+          </Link>
+          <Pill state={me.isProfilePublic ? "active" : "off"}>{me.isProfilePublic ? "public" : "private"}</Pill>
+        </span>
+      ) : (
+        <Link href="/settings#profile" className="underline decoration-[#444] underline-offset-[3px] hover:text-white">
+          Choose a username
+        </Link>
+      ),
+    },
+    {
       label: "Email",
       value: (
         <span className="flex flex-wrap items-center gap-2">
@@ -35,7 +52,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="max-w-[680px]">
-      <SectionHeading as="h1" title={`Hi, ${me.name.split(" ")[0]}.`} sub="Your account." />
+      <div className="flex items-center gap-5">
+        <Avatar name={me.name} url={me.avatarUrl} size={64} />
+        <SectionHeading as="h1" title={`Hi, ${me.name.split(" ")[0]}.`} sub="Your account." />
+      </div>
 
       <div className="mt-10 space-y-4">
         {notice && <FormAlert tone={notice.tone}>{notice.text}</FormAlert>}
@@ -68,6 +88,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         </ButtonLink>
         <ButtonLink href="/me/notifications" variant="secondary">
           Notifications
+        </ButtonLink>
+        <ButtonLink href="/people" variant="secondary">
+          Find readers
         </ButtonLink>
       </div>
 

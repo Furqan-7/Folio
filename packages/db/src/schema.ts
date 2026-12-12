@@ -400,7 +400,19 @@ export const streaks = pgTable("streaks", {
   frozenDates: jsonb().$type<string[]>().notNull().default([]),
 });
 
-export const notificationKindEnum = pgEnum("notification_kind", ["reminder", "streak_risk", "new_book", "badge", "goal", "system"]);
+export const notificationKindEnum = pgEnum("notification_kind", [
+  "reminder",
+  "streak_risk",
+  "new_book",
+  "badge",
+  "goal",
+  "system",
+  "follow",
+  "club",
+  "challenge",
+  "submission",
+  "billing",
+]);
 
 /** A badge a reader has earned. Badge definitions live in @folio/shared. */
 export const userBadges = pgTable(
@@ -670,6 +682,191 @@ export const importJobs = pgTable(
   (t) => [index().on(t.createdAt)],
 );
 
+// ─── Social ─────────────────────────────────────────────────────────────────
+
+export const clubRoleEnum = pgEnum("club_role", ["owner", "member"]);
+
+/** A book club: people reading a book together, with a discussion that hides later chapters. */
+export const clubs = pgTable(
+  "clubs",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    slug: text().notNull(),
+    name: text().notNull(),
+    description: text(),
+    bookId: uuid().references(() => books.id, { onDelete: "set null" }),
+    ownerId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Public clubs are listed and anyone can join; private ones need the invite link. */
+    isPublic: boolean().notNull().default(true),
+    inviteCode: text().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("clubs_slug_key").on(t.slug), index().on(t.bookId)],
+);
+
+export const clubMembers = pgTable(
+  "club_members",
+  {
+    clubId: uuid()
+      .notNull()
+      .references(() => clubs.id, { onDelete: "cascade" }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: clubRoleEnum().notNull().default("member"),
+    joinedAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.clubId, t.userId] }), index().on(t.userId)],
+);
+
+export const clubPosts = pgTable(
+  "club_posts",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    clubId: uuid()
+      .notNull()
+      .references(() => clubs.id, { onDelete: "cascade" }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The chapter the post talks about. Members who haven't reached it see it hidden. */
+    chapter: integer(),
+    text: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.clubId, t.createdAt)],
+);
+
+export const challengeKindEnum = pgEnum("challenge_kind", ["minutes", "books"]);
+
+/** A group reading challenge: read N minutes or finish N books between two dates. */
+export const challenges = pgTable(
+  "challenges",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    title: text().notNull(),
+    kind: challengeKindEnum().notNull(),
+    target: integer().notNull(),
+    startsOn: date().notNull(),
+    endsOn: date().notNull(),
+    /** Set for a club's challenge; null for one a reader started with friends. */
+    clubId: uuid().references(() => clubs.id, { onDelete: "cascade" }),
+    createdByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
+    inviteCode: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.clubId), check("challenges_dates", sql`${t.endsOn} >= ${t.startsOn}`), check("challenges_target", sql`${t.target} > 0`)],
+);
+
+export const challengeMembers = pgTable(
+  "challenge_members",
+  {
+    challengeId: uuid()
+      .notNull()
+      .references(() => challenges.id, { onDelete: "cascade" }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    joinedAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.challengeId, t.userId] }), index().on(t.userId)],
+);
+
+// ─── Billing ────────────────────────────────────────────────────────────────
+
+export const billingProviderEnum = pgEnum("billing_provider", ["stripe", "razorpay", "app_store", "play_store"]);
+
+/** A Premium subscription as the payment provider reports it. users.plan follows the active one. */
+export const subscriptions = pgTable(
+  "subscriptions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: billingProviderEnum().notNull(),
+    providerSubscriptionId: text().notNull(),
+    providerCustomerId: text(),
+    /** The provider's own status word (active, trialing, past_due, canceled, halted...). */
+    status: text().notNull(),
+    interval: text().notNull(),
+    currentPeriodEnd: timestamp({ withTimezone: true }),
+    cancelAtPeriodEnd: boolean().notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("subscriptions_provider_id_key").on(t.provider, t.providerSubscriptionId), index().on(t.userId)],
+);
+
+/** A payment taken by a provider, kept for the billing page's invoice list. */
+export const payments = pgTable(
+  "payments",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: billingProviderEnum().notNull(),
+    providerPaymentId: text().notNull(),
+    /** In the currency's smallest unit (paise, cents). */
+    amount: integer().notNull(),
+    currency: text().notNull(),
+    status: text().notNull(),
+    description: text(),
+    invoiceUrl: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("payments_provider_id_key").on(t.provider, t.providerPaymentId), index().on(t.userId)],
+);
+
+/** Webhook deliveries already handled, so a retried delivery does nothing twice. */
+export const webhookEvents = pgTable(
+  "webhook_events",
+  {
+    provider: billingProviderEnum().notNull(),
+    eventId: text().notNull(),
+    type: text().notNull(),
+    receivedAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.provider, t.eventId] })],
+);
+
+// ─── Support and analytics ──────────────────────────────────────────────────
+
+export const contactMessages = pgTable(
+  "contact_messages",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid().references(() => users.id, { onDelete: "set null" }),
+    name: text().notNull(),
+    email: text().notNull(),
+    topic: text().notNull(),
+    message: text().notNull(),
+    handledAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.createdAt)],
+);
+
+/**
+ * One use of a feature (a summary opened, a question asked, a card shared), counted for the admin
+ * analytics page. No content, only what was used, by whom and on which book.
+ */
+export const featureEvents = pgTable(
+  "feature_events",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid().references(() => users.id, { onDelete: "cascade" }),
+    feature: text().notNull(),
+    bookId: uuid().references(() => books.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.feature, t.createdAt), index().on(t.createdAt)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Book = typeof books.$inferSelect;
 export type NewBook = typeof books.$inferInsert;
@@ -682,3 +879,6 @@ export type AiJob = typeof aiJobs.$inferSelect;
 export type Summary = typeof summaries.$inferSelect;
 export type BookInsight = typeof bookInsights.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
+export type Club = typeof clubs.$inferSelect;
+export type Challenge = typeof challenges.$inferSelect;
+export type Subscription = typeof subscriptions.$inferSelect;

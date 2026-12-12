@@ -12,6 +12,11 @@ const KIND_LABEL: Record<AppNotification["kind"], string> = {
   badge: "Badge",
   goal: "Goal",
   system: "Folio",
+  follow: "Follower",
+  club: "Club",
+  challenge: "Challenge",
+  submission: "Submission",
+  billing: "Billing",
 };
 
 function ago(iso: string) {

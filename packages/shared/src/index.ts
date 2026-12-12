@@ -7,3 +7,4 @@ export * from "./library";
 export * from "./audio";
 export * from "./ai";
 export * from "./habit";
+export * from "./account";

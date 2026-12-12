@@ -1,4 +1,4 @@
-import { and, authTokens, eq, gt, isNull, sessions, users, type Db, type User } from "@folio/db";
+import { and, authTokens, eq, gt, isNull, ne, sessions, users, type Db, type User } from "@folio/db";
 import { newToken, sha256 } from "./crypto";
 
 export const SESSION_COOKIE = "folio_session";
@@ -19,6 +19,9 @@ export function publicUser(u: User) {
     emailVerified: Boolean(u.emailVerifiedAt),
     username: u.username,
     avatarUrl: u.avatarUrl,
+    bio: u.bio,
+    isProfilePublic: u.isProfilePublic,
+    favouriteGenreIds: u.favouriteGenreIds,
     plan: u.plan,
     role: u.role,
     hasPassword: Boolean(u.passwordHash),
@@ -61,8 +64,9 @@ export async function deleteSession(db: Db, token: string) {
   await db.delete(sessions).where(eq(sessions.idHash, sha256(token)));
 }
 
-export async function deleteAllSessions(db: Db, userId: string) {
-  await db.delete(sessions).where(eq(sessions.userId, userId));
+/** Signs out every device, or every device but the one holding `keepToken`. */
+export async function deleteAllSessions(db: Db, userId: string, keepToken?: string) {
+  await db.delete(sessions).where(and(eq(sessions.userId, userId), keepToken ? ne(sessions.idHash, sha256(keepToken)) : undefined));
 }
 
 /** Creates a one-time token (email verification or password reset). Older unused ones of the same type stop working. */

@@ -4,6 +4,7 @@ import { btn } from "../components/site/ui";
 import { getMe } from "../lib/server";
 import { AppNav } from "./AppNav";
 import { HeaderHabit } from "../components/habit/HeaderHabit";
+import { Avatar } from "../components/people/Avatar";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const me = await getMe();
@@ -32,12 +33,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               </Link>
             )}
             {me ? (
-              <Link
-                href="/account"
-                className="flex size-[32px] items-center justify-center rounded-full border border-[#2e2e2e] bg-[#1b1b1b] text-[12px] font-semibold text-[#e8e8e8] hover:border-[#444]"
-                aria-label="Your account"
-              >
-                {me.name.trim().charAt(0).toUpperCase() || "·"}
+              <Link href="/account" className="rounded-full hover:opacity-90" aria-label="Your account">
+                <Avatar name={me.name} url={me.avatarUrl} size={32} />
               </Link>
             ) : (
               <>

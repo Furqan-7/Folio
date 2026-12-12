@@ -1,5 +1,5 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 /**
@@ -13,6 +13,8 @@ export interface Storage {
   putPublic(key: string, body: Buffer | string, contentType: string): Promise<string>;
   putPrivate(key: string, body: Buffer | string, contentType: string): Promise<void>;
   getPrivate(key: string): Promise<Buffer>;
+  /** Removes a file. Missing files are not an error. */
+  remove(area: "public" | "private", key: string): Promise<void>;
   /** Reads back a public file (chapter text for audio and summaries). */
   getPublic(key: string): Promise<Buffer>;
   publicUrl(key: string): string;
@@ -76,6 +78,9 @@ export function createStorage(config: StorageConfig): Storage {
         await put("private", key, body);
       },
       getPrivate: (key) => readFile(resolve("private", key)),
+      async remove(area, key) {
+        await rm(resolve(area, key), { force: true });
+      },
       getPublic: (key) => readFile(resolve("public", key)),
       publicUrl,
       keyFromUrl,
@@ -113,6 +118,9 @@ export function createStorage(config: StorageConfig): Storage {
     async getPrivate(key) {
       const res = await s3.send(new GetObjectCommand({ Bucket: privateBucket, Key: key }));
       return Buffer.from(await res.Body!.transformToByteArray());
+    },
+    async remove(area, key) {
+      await s3.send(new DeleteObjectCommand({ Bucket: area === "public" ? publicBucket : privateBucket, Key: key }));
     },
     async getPublic(key) {
       const res = await s3.send(new GetObjectCommand({ Bucket: publicBucket, Key: key }));

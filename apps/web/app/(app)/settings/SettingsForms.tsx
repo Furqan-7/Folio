@@ -7,7 +7,7 @@ import { btn } from "../../components/site/ui";
 import { api } from "../../lib/client";
 import { clearDownloads, formatBytes, listDownloads, offlineSupported, removeDownload, type DownloadManifest } from "../../lib/offline";
 
-function Section({ id, title, sub, children }: { id: string; title: string; sub: string; children: React.ReactNode }) {
+export function Section({ id, title, sub, children }: { id: string; title: string; sub: string; children: React.ReactNode }) {
   return (
     <section id={id} className="scroll-mt-24">
       <h2 className="text-[15.5px] font-medium tracking-[-0.01em] text-white">{title}</h2>
@@ -17,7 +17,7 @@ function Section({ id, title, sub, children }: { id: string; title: string; sub:
   );
 }
 
-function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
+export function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4">
       <div className="min-w-0 max-w-[440px]">
@@ -29,7 +29,7 @@ function Row({ label, hint, children }: { label: string; hint?: React.ReactNode;
   );
 }
 
-function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+export function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
     <button
       type="button"
@@ -45,7 +45,7 @@ function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: 
   );
 }
 
-function useSaver<T>(path: string) {
+export function useSaver<T>(path: string) {
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | string>("idle");
   async function save(body: T) {
     setStatus("saving");
@@ -56,7 +56,7 @@ function useSaver<T>(path: string) {
   return { save, note, error: status !== "idle" && status !== "saving" && status !== "saved" };
 }
 
-function Note({ text, error }: { text: string | null; error: boolean }) {
+export function Note({ text, error }: { text: string | null; error: boolean }) {
   if (!text) return null;
   return <p className={`mt-3 font-mono text-[11px] ${error ? "text-[#e3a9a9]" : "text-[#666]"}`} role="status">{text}</p>;
 }

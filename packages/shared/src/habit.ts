@@ -182,7 +182,7 @@ export const badgeById = (id: string) => BADGES.find((b) => b.id === id);
 
 // ─── Notifications ──────────────────────────────────────────────────────────
 
-export const NOTIFICATION_KINDS = ["reminder", "streak_risk", "new_book", "badge", "goal", "system"] as const;
+export const NOTIFICATION_KINDS = ["reminder", "streak_risk", "new_book", "badge", "goal", "system", "follow", "club", "challenge", "submission", "billing"] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 /** Local time the streak-at-risk reminder goes out, if today has no reading yet. */
