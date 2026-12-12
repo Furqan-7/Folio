@@ -55,6 +55,27 @@ html {
   height: 1px;
   background: #555;
 }
+.prose-folio ol {
+  margin-top: 14px;
+  list-style: none;
+  padding: 0;
+  counter-reset: step;
+}
+.prose-folio ol > li {
+  counter-increment: step;
+  padding-left: 28px;
+}
+.prose-folio ol > li::before {
+  content: counter(step, decimal-leading-zero);
+  top: 0;
+  left: 0;
+  width: auto;
+  height: auto;
+  background: none;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: #555;
+}
 .prose-folio a {
   color: #e8e8e8;
   text-decoration: underline;

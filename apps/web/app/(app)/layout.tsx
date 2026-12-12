@@ -57,6 +57,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="mx-auto flex max-w-[1144px] flex-wrap items-center justify-between gap-4 px-6 py-6 lg:px-0">
           <p className="font-mono text-[11px] text-[#555]">Every book on Folio is public domain or openly licensed.</p>
           <div className="flex gap-5">
+            <Link href="/help" className={btn.footer}>
+              Help
+            </Link>
+            <Link href="/contact" className={btn.footer}>
+              Contact
+            </Link>
             <Link href="/legal" className={btn.footer}>
               Legal
             </Link>

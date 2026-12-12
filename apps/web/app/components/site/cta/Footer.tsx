@@ -7,8 +7,8 @@ export function Footer({ children }: { children?: React.ReactNode }) {
   return (
     <footer className="mt-[120px]">
       <div className={container}>
-        <div className="grid gap-12 border-t border-[#191919] pt-14 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
-          <div>
+        <div className="grid gap-12 border-t border-[#191919] pt-14 md:grid-cols-3 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr]">
+          <div className="md:col-span-3 lg:col-span-1">
             <Link href="/" className="flex items-center gap-[9px]" aria-label="Folio home">
               <Mark size={26} />
               <Wordmark />

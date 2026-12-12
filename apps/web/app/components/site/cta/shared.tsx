@@ -19,6 +19,16 @@ export const FOOTER_COLUMNS = [
     ],
   },
   {
+    title: "Folio",
+    links: [
+      { href: "/about", label: "About" },
+      { href: "/for-authors", label: "For authors" },
+      { href: "/download", label: "Download the app" },
+      { href: "/help", label: "Help center" },
+      { href: "/contact", label: "Contact" },
+    ],
+  },
+  {
     title: "Account",
     links: [
       { href: "/signup", label: "Sign up" },

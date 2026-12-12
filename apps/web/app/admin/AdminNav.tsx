@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/admin/review", label: "Review" },
   { href: "/admin/submissions", label: "Submissions" },
   { href: "/admin/reports", label: "Reports" },
+  { href: "/admin/messages", label: "Messages" },
 ];
 
 export function AdminNav() {

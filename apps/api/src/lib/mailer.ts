@@ -4,6 +4,8 @@ export interface Mail {
   to: string;
   subject: string;
   text: string;
+  /** Where replies go, when not the sender address. */
+  replyTo?: string;
 }
 
 export interface Mailer {
@@ -15,7 +17,7 @@ export function createMailer(opts: { smtpUrl: string; from: string; log: (msg: s
   if (!opts.smtpUrl) {
     return {
       async send(mail) {
-        opts.log(`\n── email (not sent: SMTP_URL is empty) ──\nTo: ${mail.to}\nSubject: ${mail.subject}\n\n${mail.text}\n──`);
+        opts.log(`\n── email (not sent: SMTP_URL is empty) ──\nTo: ${mail.to}${mail.replyTo ? `\nReply-To: ${mail.replyTo}` : ""}\nSubject: ${mail.subject}\n\n${mail.text}\n──`);
       },
     };
   }

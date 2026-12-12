@@ -17,6 +17,8 @@ const schema = z.object({
   GOOGLE_EXTRA_CLIENT_IDS: z.string().default(""),
   SMTP_URL: z.string().default(""),
   MAIL_FROM: z.string().default("Folio <hello@example.com>"),
+  /** Contact form messages are emailed here as well as kept in the admin inbox. Empty: admin inbox only. */
+  SUPPORT_EMAIL: z.string().optional().transform((v) => v || undefined),
   STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
   PUBLIC_FILES_URL: z.string().default("http://localhost:3000/api/files"),
   LOCAL_STORAGE_DIR: z.string().optional().transform((v) => v || undefined),

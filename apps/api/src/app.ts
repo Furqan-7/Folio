@@ -29,6 +29,7 @@ import { clubRoutes } from "./routes/clubs";
 import { challengeRoutes } from "./routes/challenges";
 import { habitRoutes } from "./routes/habit";
 import { meRoutes } from "./routes/me";
+import { siteRoutes } from "./routes/site";
 
 export interface Deps {
   env: Env;
@@ -137,6 +138,7 @@ export async function buildApp(deps: Deps) {
   await app.register(billingRoutes);
   await app.register(wrappedRoutes);
   await app.register(submissionRoutes);
+  await app.register(siteRoutes);
   await app.register(adminRoutes, { prefix: "/admin" });
   await app.register(adminAudioRoutes, { prefix: "/admin" });
   await app.register(adminAiRoutes, { prefix: "/admin" });

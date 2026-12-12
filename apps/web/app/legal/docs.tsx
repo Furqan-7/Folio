@@ -90,7 +90,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
         </p>
         <h2>Ending your account</h2>
         <p>
-          You can stop using Folio at any time and ask us to delete your account by writing to <Op k="supportEmail" />. We may suspend or close an
+          You can stop using Folio at any time and delete your account yourself from <Link href="/settings#delete">Settings</Link>, or ask us to by
+          writing to <Op k="supportEmail" />. We may suspend or close an
           account that breaks these terms. Where we can, we’ll tell you why and give you a chance to respond first.
         </p>
         <h2>Changes and availability</h2>
@@ -308,8 +309,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
     body: (
       <>
         <p>
-          Readers and authors will be able to add books to Folio. This opens in a later release; these guidelines apply from then. No submitted
-          book goes live until it passes automatic checks and a person on our team approves it.
+          Readers and authors can add books to Folio from the <Link href="/submit">submit page</Link>. No submitted book goes live until it
+          passes automatic checks and a person on our team approves it.
         </p>
         <h2>What you can submit</h2>
         <ul>
@@ -322,15 +323,17 @@ export const LEGAL_DOCS: LegalDoc[] = [
             ago. You’ll be asked for the publication year and the author’s death year.
           </li>
           <li>
-            <strong>An openly licensed book.</strong> For example a Creative Commons book. You’ll be asked for the license name and a link to it,
-            and we follow its terms, such as credit or non-commercial use.
+            <strong>An openly licensed book.</strong> We accept CC0, CC BY and CC BY-SA, the licenses that allow sharing in any setting.
+            You’ll be asked which license and for a link to where the book is published under it, and we credit the book as the license
+            requires. Non-commercial and no-derivatives licenses can’t be accepted yet.
           </li>
         </ul>
         <h2>How to submit</h2>
         <ul>
           <li>Upload an EPUB or PDF with the title, author, language, genre, cover and description.</li>
           <li>Choose a rights declaration and tick the box confirming you have the right to share the book.</li>
-          <li>You need a confirmed email address, and you can submit a few books a day.</li>
+          <li>Files can be up to 50 MB, and a cover up to 5 MB. A book needs at least 1,000 words of real text.</li>
+          <li>You need a confirmed email address, and you can submit up to 3 books a day.</li>
         </ul>
         <h2>How review works</h2>
         <ul>
@@ -362,8 +365,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
     body: (
       <>
         <p>
-          Folio is a place to read and talk about books. Reviews, public profiles, following friends, book clubs and challenges arrive over the
-          coming releases; these rules cover all of them.
+          Folio is a place to read and talk about books. These rules cover everything you write or share here: reviews,
+          public profiles, book club discussions and challenges.
         </p>
         <h2>Be kind</h2>
         <ul>
