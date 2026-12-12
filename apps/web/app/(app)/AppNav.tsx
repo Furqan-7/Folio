@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/me/books", label: "My books", match: ["/me/books"] },
   { href: "/me/notes", label: "Notes", match: ["/me/notes"] },
   { href: "/me/profile", label: "Progress", match: ["/me/profile"] },
+  { href: "/me/feed", label: "Friends", match: ["/me/feed", "/people", "/u", "/clubs", "/challenges"] },
 ];
 
 export function AppNav({ signedIn, className = "" }: { signedIn: boolean; className?: string }) {

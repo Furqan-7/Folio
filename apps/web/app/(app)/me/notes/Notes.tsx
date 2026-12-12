@@ -8,6 +8,7 @@ import { btn } from "../../../components/site/ui";
 import { api } from "../../../lib/client";
 import type { Bookmark, Highlight, WithBook } from "../../../lib/library";
 import { HIGHLIGHT_SWATCH } from "../../../read/[slug]/highlights";
+import { quoteCard, ShareDialog } from "../../../components/share/ShareDialog";
 
 type H = Highlight & WithBook;
 type B = Bookmark & WithBook;
@@ -155,6 +156,8 @@ export function Notes({ highlights: initialH, bookmarks: initialB }: { highlight
 function HighlightItem({ h, onSave, onDelete }: { h: H; onSave: (id: string, note: string) => Promise<void>; onDelete: (id: string) => Promise<void> }) {
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState(h.note ?? "");
+  const [sharing, setSharing] = useState(false);
+  const draw = useMemo(() => quoteCard(h.quote, h.bookTitle, h.author), [h.quote, h.bookTitle, h.author]);
   return (
     <li className="rounded-[10px] border border-[#232323] bg-[#141414] p-5">
       <div className="flex gap-4">
@@ -192,12 +195,26 @@ function HighlightItem({ h, onSave, onDelete }: { h: H; onSave: (id: string, not
                 {h.note ? "Edit note" : "Add note"}
               </button>
             )}
+            <button type="button" onClick={() => setSharing(true)} className="text-[12px] text-[#8a8a8a] hover:text-white">
+              Share as image
+            </button>
             <button type="button" onClick={() => onDelete(h.id)} className="text-[12px] text-[#8a8a8a] hover:text-white">
               Delete
             </button>
           </div>
         </div>
       </div>
+      {sharing && (
+        <ShareDialog
+          title="Share this highlight"
+          draw={draw}
+          filename={`folio-${h.bookSlug}`}
+          feature="share_card"
+          bookId={h.bookId}
+          text={`From ${h.bookTitle} by ${h.author}, on Folio`}
+          onClose={() => setSharing(false)}
+        />
+      )}
     </li>
   );
 }

@@ -17,12 +17,13 @@ import {
   userBooks,
   users,
 } from "@folio/db";
-import { changePasswordSchema, deleteAccountSchema, privacySchema, profileSchema } from "@folio/shared";
+import { changePasswordSchema, deleteAccountSchema, featureEventSchema, privacySchema, profileSchema } from "@folio/shared";
 import { randomBytes } from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { HttpError, requireUser } from "../app";
 import { deleteAllSessions, publicUser } from "../lib/auth";
 import { hashPassword, verifyPassword } from "../lib/crypto";
+import { track } from "../lib/features";
 import { IMAGE_TYPES, looksLikeImage } from "../lib/images";
 
 /**
@@ -97,6 +98,13 @@ export const accountRoutes: FastifyPluginAsync = async (app) => {
     await db.update(users).set({ passwordHash: await hashPassword(input.next), updatedAt: new Date() }).where(eq(users.id, me.id));
     // Other devices are signed out; this one stays signed in.
     await deleteAllSessions(db, me.id, req.sessionToken ?? undefined);
+    return { ok: true };
+  });
+
+  /** Things only the browser sees, like sharing a card, counted for the admin's analytics. */
+  app.post("/feature-events", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req) => {
+    const input = featureEventSchema.parse(req.body);
+    await track(db, input.feature, req.user!.id, input.bookId ?? null);
     return { ok: true };
   });
 

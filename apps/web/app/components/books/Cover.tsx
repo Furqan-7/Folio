@@ -28,13 +28,16 @@ export function Cover({
   const cut = Math.ceil(words.length / 2);
   const type =
     size === "lg"
-      ? { title: "text-[22px] leading-[25px]", author: "text-[10.5px]", pad: "p-5" }
+      ? { title: 22, author: "text-[10.5px]", pad: "p-5", padPx: 40 }
       : size === "sm"
-        ? { title: "text-[10.5px] leading-[12px]", author: "text-[7.5px]", pad: "p-2" }
-        : { title: "text-[14px] leading-[16px]", author: "text-[9px]", pad: "p-3" };
+        ? { title: 10.5, author: "text-[7.5px]", pad: "p-2", padPx: 16 }
+        : { title: 14, author: "text-[9px]", pad: "p-3", padPx: 24 };
+  // Shrink the title on narrow covers so its longest word never breaks mid-word.
+  const longest = Math.max(...words.map((w) => w.length), 4);
+  const titleSize = `min(${type.title}px, calc((100cqi - ${type.padPx}px) / ${(longest * 0.6).toFixed(2)}))`;
   return (
     <div
-      className={frame}
+      className={`${frame} [container-type:inline-size]`}
       style={{
         backgroundImage:
           "radial-gradient(70% 60% at 50% 100%, rgba(255,255,255,0.08), rgba(255,255,255,0) 100%), radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px)",
@@ -43,7 +46,7 @@ export function Cover({
       aria-hidden
     >
       <div className={`flex h-full flex-col justify-between ${type.pad}`}>
-        <p className={`font-medium tracking-[-0.03em] ${type.title}`}>
+        <p className="font-medium leading-[1.15] tracking-[-0.03em]" style={{ fontSize: titleSize }}>
           <span className="text-white">{words.slice(0, cut).join(" ")}</span>{" "}
           <span className="text-[#a9a9a9]">{words.slice(cut).join(" ")}</span>
         </p>

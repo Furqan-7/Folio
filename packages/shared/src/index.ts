@@ -8,3 +8,4 @@ export * from "./audio";
 export * from "./ai";
 export * from "./habit";
 export * from "./account";
+export * from "./social";

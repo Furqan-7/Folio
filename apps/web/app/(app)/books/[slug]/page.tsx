@@ -97,7 +97,10 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
             {book.narratedVoices.length > 0
               ? `Narrated by an AI voice${book.narratedVoices.length > 1 ? ` (${book.narratedVoices.length} to choose from)` : ""}, with the text highlighted as it's read.`
               : "Listen with your device's voice, with the text highlighted as it's read."}
-            {!me && " Reading is free. You need an account so Folio can keep your place."}
+            {!me && " Reading is free. You need an account so Folio can keep your place."}{" "}
+            <Link href={`/clubs?book=${book.slug}`} className="underline decoration-[#444] underline-offset-[3px] hover:text-white">
+              Read it with friends in a book club.
+            </Link>
           </p>
 
           {book.description && <p className="mt-9 max-w-[620px] text-[14.5px] leading-6 tracking-[-0.01em] text-[#bcbcbc]">{book.description}</p>}

@@ -31,8 +31,12 @@ Built so far, following the spec's build order:
 | | Mobile app | Expo (iOS and Android) in `apps/mobile`: sign in (email or Google), home with streak and today, explore and search, library with shelves and downloads, book pages, reader with position sync, player with lock-screen controls (or the phone's voice), progress with heatmap and badges, notifications, settings, push registration |
 | 6 Grow | Accounts | Settings for profile (name, username, photo, bio, favourite genres, public or private), password (change, or add one to a Google account; other devices signed out), reading and listening defaults, privacy (share reading activity or not), download all your data as JSON, delete your account |
 | | People | Public profiles at `/u/<username>` (streak, heatmap, time, shelves, reviews, badges), follow and unfollow, followers and following lists, find readers by name |
+| | Friends | Feed of what followed readers start, finish, review and earn (last 30 days; readers who turn sharing off never appear), weekly and monthly leaderboard of minutes |
+| | Book clubs | Open or invite-only clubs around a book, members' progress, a discussion where posts about a chapter stay hidden from members who haven't reached it, invite links, owner moderation |
+| | Challenges | Minutes or books between two dates, with friends (invite link) or a club, standings from the same reading time as streaks |
+| | Sharing | Highlights as image cards (1080 × 1920 story, 1200 × 675 post), drawn on the device; share sheet where the browser has one, else download |
 
-Not built yet: social, payments and Wrapped (phase 6). The mobile app has not been released to the
+Not built yet: payments, Wrapped, submissions and the public info pages (rest of phase 6). Social features are web only for now; the mobile app has none of them yet. The mobile app has not been released to the
 App Store or Google Play: that needs your Apple and Google developer accounts (see "Mobile app").
 
 ## Layout
