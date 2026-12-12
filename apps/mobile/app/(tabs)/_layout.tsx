@@ -36,7 +36,8 @@ export default function TabsLayout() {
           ["index", "Home", 1],
           ["explore", "Explore", 2],
           ["library", "Library", 3],
-          ["profile", "Progress", 4],
+          ["friends", "Friends", 4],
+          ["profile", "Progress", 5],
         ] as const
       ).map(([name, title, n]) => (
         <Tabs.Screen

@@ -80,6 +80,8 @@ export default function Profile() {
         </>
       )}
       <Section>
+        <Button variant="secondary" label="Your year in books" onPress={() => router.push("/wrapped")} />
+        {user?.username ? <Button variant="secondary" label="Your public profile" onPress={() => router.push(`/u/${user.username}`)} /> : null}
         <Button variant="secondary" label="Settings" onPress={() => router.push("/settings")} />
         <Button variant="secondary" label="Notifications" onPress={() => router.push("/notifications")} />
         <Button variant="text" label="Sign out" onPress={() => void signOut()} />

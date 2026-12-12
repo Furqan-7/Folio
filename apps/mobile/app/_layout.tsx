@@ -64,6 +64,13 @@ function Gate() {
       <Stack.Screen name="settings" options={{ title: "Settings" }} />
       <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
       <Stack.Screen name="welcome" options={{ title: "Your reading habit" }} />
+      <Stack.Screen name="people" options={{ title: "Find readers" }} />
+      <Stack.Screen name="u/[username]" options={{ title: "" }} />
+      <Stack.Screen name="clubs/index" options={{ title: "Book clubs" }} />
+      <Stack.Screen name="clubs/[slug]" options={{ title: "" }} />
+      <Stack.Screen name="challenges/index" options={{ title: "Challenges" }} />
+      <Stack.Screen name="challenges/[id]" options={{ title: "" }} />
+      <Stack.Screen name="wrapped" options={{ title: "Your year" }} />
     </Stack>
   );
 }

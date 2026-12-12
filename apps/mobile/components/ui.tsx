@@ -156,3 +156,12 @@ export const s = StyleSheet.create({
   errorNote: { borderWidth: 1, borderColor: color.errorBorder, backgroundColor: "#1a1212", borderRadius: 7, padding: 12 },
   cover: { borderRadius: 6, borderWidth: 1, borderColor: "#2a2a2a", backgroundColor: color.card, overflow: "hidden" },
 });
+
+/** A thin progress bar, 0–1. Decorative: say the value in text beside it. */
+export function ProgressBar({ share }: { share: number }) {
+  return (
+    <View accessibilityElementsHidden style={{ height: 6, borderRadius: 3, backgroundColor: color.raised, overflow: "hidden" }}>
+      <View style={{ width: `${Math.round(share * 100)}%`, height: 6, borderRadius: 3, backgroundColor: color.sub }} />
+    </View>
+  );
+}
