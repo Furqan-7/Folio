@@ -26,7 +26,13 @@ Built so far, following the spec's build order:
 | | Reading companion | Ask the book (answers from passages up to the reader's chapter, with links back to them, and a daily allowance on the free plan), Explain on any selection, people and places list that only shows names already met, and a "previously" recap after three days away |
 | | Admin | AI panel per book (write summaries, build the Ask index, progress), review queue, summary and takeaway / character editors with publish and reject, AI jobs with token counts and retry |
 
-Not built yet: streaks, stats and the mobile app (phase 5), social, payments and Wrapped (phase 6).
+| 5 Habit | Habit | Reading and listening time counted from heartbeats (only while the page is in front and in use, or audio plays), streaks with freezes, a year heatmap with a table view, daily and yearly goals, 13 badges, all-time stats, onboarding (genres, daily minutes, yearly goal) |
+| | Notifications | Daily reminder at the reader's time, evening streak alert, new books in genres or authors the reader likes, badge notices; in-app inbox, push to phones (Expo) and email, each switchable in Settings |
+| | Offline | Web: download up to the plan's number of books (free 3) into the browser for reading and listening with no connection; reading time is kept and sent later. Mobile: the same, saved on the phone, Wi-Fi only by default |
+| | Mobile app | Expo (iOS and Android) in `apps/mobile`: sign in (email or Google), home with streak and today, explore and search, library with shelves and downloads, book pages, reader with position sync, player with lock-screen controls (or the phone's voice), progress with heatmap and badges, notifications, settings, push registration |
+
+Not built yet: social, payments and Wrapped (phase 6). The mobile app has not been released to the
+App Store or Google Play: that needs your Apple and Google developer accounts (see "Mobile app").
 
 ## Layout
 
@@ -34,7 +40,8 @@ Not built yet: streaks, stats and the mobile app (phase 5), social, payments and
 apps/
   web/      Next.js app: landing, account, legal and admin pages. Proxies /api/* to the API.
   api/      Fastify API: auth, books, admin. Sessions in Postgres.
-  worker/   BullMQ worker: imports books, generates narration.
+  worker/   BullMQ worker: imports books, narration, AI jobs, reminders and alerts.
+  mobile/   Expo app for iOS and Android.
 packages/
   db/       Drizzle schema, migrations, seed and admin scripts.
   shared/   Copyright rules, plan limits, validation, queue names. Used by every app.
@@ -128,6 +135,45 @@ drafts everything for review (one Claude call per chapter plus four for the whol
 publishes it from the review queue. Answers in Ask the book and Explain go straight to the reader and
 say they are AI-written.
 
+### Reminders and push
+
+The worker sends reminders, streak alerts and new-book alerts, so it must be running. It checks
+every 5 minutes and never sends the same notice twice.
+
+- Email needs `SMTP_URL` and `MAIL_FROM` set **for the worker** too (it sends from there). Readers
+  only get email if they turned it on in Settings and verified their address.
+- Push goes through Expo's push service. `EXPO_ACCESS_TOKEN` is optional (needed only if you turn on
+  "enhanced push security" in Expo). Tokens a phone no longer accepts are removed automatically.
+
+### Offline reading (web)
+
+The service worker (`apps/web/public/sw.js`) keeps downloaded books in the browser. Chapter text and
+narration are fetched from `PUBLIC_FILES_URL`, so in production the CDN must allow the web origin
+(CORS `GET`, plus `Range` for audio).
+
+### Mobile app
+
+```bash
+cd apps/mobile
+EXPO_PUBLIC_API_URL=http://<your computer's LAN IP>:4000 pnpm dev
+```
+
+Open it in Expo Go or a development build. The phone calls the API directly (not through the web
+proxy) with a Bearer token, so use your computer's address, not `localhost`.
+
+- **Google sign in:** create iOS and Android OAuth clients in Google Cloud, set
+  `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` (and
+  `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`) when building, and add those client IDs to
+  `GOOGLE_EXTRA_CLIENT_IDS` on the API. Without them the button is hidden.
+- **Push:** run `eas init` once and set `EAS_PROJECT_ID`; push needs a real phone.
+- **Release:** `npx eas build --platform all --profile production`, then
+  `npx eas submit --platform ios` and `--platform android`. That needs an Expo account, an Apple
+  Developer account and a Google Play Console account, store listings, screenshots and privacy
+  answers. None of that has been done yet. Bundle id / package: `app.folio.reader` (change it in
+  `apps/mobile/app.config.ts` before the first build if you want another).
+- `pnpm --filter @folio/mobile typecheck` and `test` run without a phone; `pnpm --filter @folio/mobile
+  export` builds the iOS and Android bundles.
+
 ## Commands
 
 | Command | What it does |
@@ -152,6 +198,10 @@ say they are AI-written.
 - **AI** jobs retry rate limits and outages five times, a minute apart; summary jobs keep the chapters
   already done. The review page lists input and output tokens per job. The free plan's daily
   question allowance (`askPerDay` in `PLAN_LIMITS`, 10 for now) resets at midnight IST.
+- **Habit:** a day counts toward the streak after 1 minute. Readers start with one freeze, earn one
+  every 7 days in a row and hold at most 2; a freeze covers a missed day automatically. Days follow
+  the reader's time zone (set at onboarding or in Settings). These rules live in
+  `packages/shared/src/habit.ts`.
 
 ## Before launch
 
