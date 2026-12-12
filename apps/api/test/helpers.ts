@@ -7,6 +7,7 @@ import { AiError, type Embedder, type Llm } from "@folio/ai";
 import { buildApp } from "../src/app";
 import { loadEnv } from "../src/env";
 import { memoryMailer } from "../src/lib/mailer";
+import { createRazorpay, createStripe } from "../src/lib/billing";
 import type { DictionaryProvider } from "../src/lib/dictionary";
 import type { JobQueue } from "../src/lib/queue";
 import type { HabitJobData } from "@folio/shared";
@@ -100,7 +101,12 @@ export async function setup() {
       };
     },
   };
-  const app = await buildApp({ env, db, storage, mailer, queue, dictionary, llm, embedder });
+  const providers = fakeProviders();
+  const billing = {
+    stripe: createStripe({ secretKey: "sk_test", webhookSecret: "whsec_test", priceMonthly: "price_m", priceYearly: "price_y", fetch: providers.fetch }),
+    razorpay: createRazorpay({ keyId: "rzp_key", keySecret: "rzp_secret", webhookSecret: "rzp_whsec", planMonthly: "plan_m", planYearly: "plan_y", fetch: providers.fetch }),
+  };
+  const app = await buildApp({ env, db, storage, mailer, queue, dictionary, llm, embedder, billing });
   return {
     app,
     db,
@@ -113,6 +119,7 @@ export async function setup() {
     aiState,
     storage,
     unit,
+    providers,
     async teardown() {
       await app.close();
       await client.end();
@@ -134,4 +141,58 @@ export function tokenFromEmail(text: string): string {
   const m = text.match(/token=([A-Za-z0-9_-]+)/);
   if (!m?.[1]) throw new Error("No token in email");
   return m[1];
+}
+
+type Json = Record<string, unknown>;
+
+/**
+ * Stripe and Razorpay as far as Folio uses them: prices, checkout, subscriptions, cancelling.
+ * Tests change subscriptions here, then send the webhook the provider would.
+ */
+export function fakeProviders() {
+  const state = {
+    calls: [] as { method: string; url: string; body: string }[],
+    stripe: new Map<string, Json>(),
+    razorpay: new Map<string, Json>(),
+    down: false,
+  };
+  let n = 0;
+  const json = (status: number, data: unknown) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    const body = init?.body ? String(init.body) : "";
+    state.calls.push({ method, url, body });
+    if (state.down) return json(503, { error: { message: "Service unavailable", description: "Service unavailable" } });
+    let m: RegExpMatchArray | null;
+    if ((m = url.match(/api\.stripe\.com\/v1\/prices\/(.+)$/))) return json(200, { unit_amount: m[1] === "price_y" ? 99900 : 9900, currency: "inr" });
+    if (url.endsWith("api.stripe.com/v1/checkout/sessions")) return json(200, { url: "https://checkout.stripe.test/c/1" });
+    if (url.endsWith("api.stripe.com/v1/billing_portal/sessions")) return json(200, { url: "https://billing.stripe.test/p/1" });
+    if ((m = url.match(/api\.stripe\.com\/v1\/subscriptions\/([^/]+)$/))) {
+      const sub = state.stripe.get(decodeURIComponent(m[1]!));
+      if (!sub) return json(404, { error: { message: "No such subscription" } });
+      if (method === "POST") sub.cancel_at_period_end = new URLSearchParams(body).get("cancel_at_period_end") === "true";
+      if (method === "DELETE") sub.status = "canceled";
+      return json(200, sub);
+    }
+    if ((m = url.match(/api\.razorpay\.com\/v1\/plans\/(.+)$/))) return json(200, { item: { amount: m[1] === "plan_y" ? 149900 : 14900, currency: "INR" } });
+    if (url.endsWith("api.razorpay.com/v1/subscriptions") && method === "POST") {
+      const b = JSON.parse(body) as Json;
+      const id = `sub_R${++n}`;
+      state.razorpay.set(id, { id, plan_id: b.plan_id, status: "created", notes: b.notes, short_url: `https://rzp.test/i/${id}` });
+      return json(200, state.razorpay.get(id));
+    }
+    if ((m = url.match(/api\.razorpay\.com\/v1\/subscriptions\/([^/]+)\/cancel$/))) {
+      const sub = state.razorpay.get(m[1]!);
+      if (!sub) return json(400, { error: { description: "No such subscription" } });
+      if ((JSON.parse(body) as Json).cancel_at_cycle_end === 0) sub.status = "cancelled";
+      return json(200, sub);
+    }
+    if ((m = url.match(/api\.razorpay\.com\/v1\/subscriptions\/([^/]+)$/))) {
+      const sub = state.razorpay.get(m[1]!);
+      return sub ? json(200, sub) : json(400, { error: { description: "No such subscription" } });
+    }
+    return json(404, { error: { message: "Not found" } });
+  };
+  return { ...state, state, fetch };
 }

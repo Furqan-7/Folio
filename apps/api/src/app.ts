@@ -11,6 +11,8 @@ import { SESSION_COOKIE, userForSession } from "./lib/auth";
 import type { DictionaryProvider } from "./lib/dictionary";
 import type { Mailer } from "./lib/mailer";
 import type { JobQueue } from "./lib/queue";
+import type { Billing } from "./lib/billing";
+import { billingRoutes } from "./routes/billing";
 import { adminRoutes } from "./routes/admin";
 import type { Embedder, Llm } from "@folio/ai";
 import { adminAiRoutes } from "./routes/admin-ai";
@@ -36,6 +38,8 @@ export interface Deps {
   /** null when ANTHROPIC_API_KEY isn't set: Ask the book and Explain answer 503. */
   llm: Llm | null;
   embedder: Embedder | null;
+  /** Stripe and Razorpay; either is null when not set up. */
+  billing: Billing;
 }
 
 declare module "fastify" {
@@ -128,6 +132,7 @@ export async function buildApp(deps: Deps) {
   await app.register(peopleRoutes);
   await app.register(clubRoutes);
   await app.register(challengeRoutes);
+  await app.register(billingRoutes);
   await app.register(adminRoutes, { prefix: "/admin" });
   await app.register(adminAudioRoutes, { prefix: "/admin" });
   await app.register(adminAiRoutes, { prefix: "/admin" });

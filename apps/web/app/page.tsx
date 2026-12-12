@@ -10,12 +10,15 @@ import { Rights } from "./components/site/rights/Rights";
 import { HowItWorks } from "./components/site/setup/HowItWorks";
 import { Sources } from "./components/site/Sources";
 import { Streaks } from "./components/site/streaks/Streaks";
+import { fromPrice, type PlansResponse } from "./lib/billing";
+import { publicGet } from "./lib/server";
 
 // Rebuilt daily, so the copyright years on the page move with the calendar.
 export const revalidate = 86400;
 
-export default function Landing() {
+export default async function Landing() {
   const year = new Date().getUTCFullYear();
+  const premiumPrice = fromPrice(await publicGet<PlansResponse>("/billing/plans", 3600));
   return (
     <div className="min-h-screen overflow-x-clip bg-[#0f0f0f] font-sans antialiased [font-optical-sizing:none]">
       <Nav />
@@ -38,7 +41,7 @@ export default function Landing() {
           <Rights year={year} usCutoff={usCutoffYear(year)} indiaLastDeath={indiaLastDeathYear(year)} />
         </div>
         <div id="pricing" className="scroll-mt-[80px] pb-[160px]">
-          <Pricing />
+          <Pricing premiumPrice={premiumPrice} />
         </div>
         <div id="faq" className="scroll-mt-[80px] pb-[160px]">
           <Faq />

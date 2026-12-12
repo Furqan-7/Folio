@@ -6,6 +6,7 @@ import { loadEnv } from "./env";
 import { freeDictionary } from "./lib/dictionary";
 import { createMailer } from "./lib/mailer";
 import { createJobQueue } from "./lib/queue";
+import { billingFromEnv } from "./lib/billing";
 
 const env = loadEnv();
 const { db, client } = createDb(env.DATABASE_URL);
@@ -16,6 +17,7 @@ const mailer = createMailer({ smtpUrl: env.SMTP_URL, from: env.MAIL_FROM, log: (
 const app = await buildApp({ env, db, storage, mailer, queue, dictionary: freeDictionary(),
   llm: env.ANTHROPIC_API_KEY ? claude({ apiKey: env.ANTHROPIC_API_KEY, model: env.AI_MODEL }) : null,
   embedder: embedderFromEnv(env),
+  billing: billingFromEnv(env),
 });
 
 const close = async () => {

@@ -34,9 +34,10 @@ Built so far, following the spec's build order:
 | | Friends | Feed of what followed readers start, finish, review and earn (last 30 days; readers who turn sharing off never appear), weekly and monthly leaderboard of minutes |
 | | Book clubs | Open or invite-only clubs around a book, members' progress, a discussion where posts about a chapter stay hidden from members who haven't reached it, invite links, owner moderation |
 | | Challenges | Minutes or books between two dates, with friends (invite link) or a club, standings from the same reading time as streaks |
+| | Premium billing | Pricing page with prices read from Stripe and Razorpay, checkout on the provider's page, billing page (plan, renewal, cancel, keep, change card, payment history and invoices), signed and de-duplicated webhooks, plan follows the subscription, failed-payment email and notice |
 | | Sharing | Highlights as image cards (1080 × 1920 story, 1200 × 675 post), drawn on the device; share sheet where the browser has one, else download |
 
-Not built yet: payments, Wrapped, submissions and the public info pages (rest of phase 6). Social features are web only for now; the mobile app has none of them yet. The mobile app has not been released to the
+Not built yet: Wrapped, submissions and the public info pages (rest of phase 6). Social features are web only for now; the mobile app has none of them yet. The mobile app has not been released to the
 App Store or Google Play: that needs your Apple and Google developer accounts (see "Mobile app").
 
 ## Layout
@@ -150,6 +151,31 @@ every 5 minutes and never sends the same notice twice.
 - Push goes through Expo's push service. `EXPO_ACCESS_TOKEN` is optional (needed only if you turn on
   "enhanced push security" in Expo). Tokens a phone no longer accepts are removed automatically.
 
+### Premium billing
+
+Stripe (cards, international) and Razorpay (India: UPI, cards, netbanking) are both supported, over
+their REST APIs. Readers pay on the provider's hosted page; Folio never sees card details.
+
+1. **Stripe:** make a "Folio Premium" product with a monthly and a yearly recurring price. Put the
+   secret key and the two price IDs in `.env`. Add a webhook endpoint at
+   `<API URL>/billing/webhooks/stripe` for `checkout.session.completed`, `customer.subscription.*`,
+   `invoice.paid` and `invoice.payment_failed`, and set `STRIPE_WEBHOOK_SECRET`. Turn on the customer
+   portal in Stripe so "Change card" works.
+2. **Razorpay:** create monthly and yearly plans under Subscriptions, set the key ID, key secret and
+   plan IDs, and add a webhook at `<API URL>/billing/webhooks/razorpay` for `subscription.*` events
+   with `RAZORPAY_WEBHOOK_SECRET`.
+
+The pricing page shows the prices the providers report (cached 10 minutes); with no provider set up
+it says Premium isn't on sale. A reader's plan follows their subscription: Premium while it is
+active, trialing, or retrying a failed payment; free once it ends. Cancelling keeps Premium to the
+end of the paid period. Deleting an account cancels its subscription immediately first. Every
+webhook is checked against its signature and handled once.
+
+Not built: billing inside the mobile app through the App Store and Google Play (Apple and Google
+require their own billing for digital subscriptions sold in apps). The app doesn't sell Premium.
+Tested against fakes of both providers' APIs, not against live accounts: run one real test-mode
+purchase with each provider before launch.
+
 ### Offline reading (web)
 
 The service worker (`apps/web/public/sw.js`) keeps downloaded books in the browser. Chapter text and
@@ -213,4 +239,6 @@ proxy) with a Bearer token, so use your computer's address, not `localhost`.
 - Fill in the operator details in `apps/web/app/legal/operator.tsx` (legal name, address, contact
   emails, Grievance Officer, governing city, data region, email provider) and have a lawyer review
   every legal page. Talk to an IP lawyer before paid plans go live.
-- Set Premium prices in `packages/shared/src/plans.ts` (they are unset, and the site says so).
+- Decide Premium prices and create them in Stripe and Razorpay (see "Premium billing"); the site
+  shows whatever the providers report and says Premium isn't on sale until then. Make one real
+  test-mode purchase with each provider.

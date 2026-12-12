@@ -38,3 +38,13 @@ export async function requireAdmin(here: string): Promise<PublicUser> {
   if (me.role !== "admin") redirect("/account?error=admin_only");
   return me;
 }
+
+/** GET a public API answer with no cookies, cached for `revalidate` seconds. null if the API can't be reached. */
+export async function publicGet<T>(path: string, revalidate = 600): Promise<T | null> {
+  try {
+    const res = await fetch(`${API_URL}${path}`, { headers: { accept: "application/json" }, next: { revalidate } });
+    return res.ok ? ((await res.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}

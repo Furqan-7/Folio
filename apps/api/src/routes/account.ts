@@ -24,6 +24,7 @@ import { HttpError, requireUser } from "../app";
 import { deleteAllSessions, publicUser } from "../lib/auth";
 import { hashPassword, verifyPassword } from "../lib/crypto";
 import { track } from "../lib/features";
+import { cancelAllSubscriptions } from "./billing";
 import { IMAGE_TYPES, looksLikeImage } from "../lib/images";
 
 /**
@@ -177,6 +178,8 @@ export const accountRoutes: FastifyPluginAsync = async (app) => {
       const others = await db.$count(users, and(eq(users.role, "admin"), sql`${users.id} <> ${me.id}`));
       if (others === 0) throw new HttpError(400, "You're the only admin. Make someone else an admin first.");
     }
+    // Stop any Premium subscription first, so nobody is charged for an account that's gone.
+    await cancelAllSubscriptions(db, app.deps.billing, me.id);
     const files = await db.select({ fileUrl: bookSubmissions.fileUrl, coverUrl: bookSubmissions.coverUrl, status: bookSubmissions.status }).from(bookSubmissions).where(eq(bookSubmissions.userId, me.id));
     await db.delete(users).where(eq(users.id, me.id));
     await removeAvatar(me.avatarUrl);

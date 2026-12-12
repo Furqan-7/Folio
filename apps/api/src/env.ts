@@ -33,6 +33,16 @@ const schema = z.object({
   VOYAGE_API_KEY: z.string().optional().transform((v) => v || undefined),
   OPENAI_API_KEY: z.string().optional().transform((v) => v || undefined),
   EMBEDDINGS_PROVIDER: z.enum(["voyage", "openai", ""]).optional().transform((v) => v || undefined),
+  /** Premium billing. A provider is offered once its keys and at least one plan are set. */
+  STRIPE_SECRET_KEY: z.string().optional().transform((v) => v || undefined),
+  STRIPE_WEBHOOK_SECRET: z.string().optional().transform((v) => v || undefined),
+  STRIPE_PRICE_MONTHLY: z.string().optional().transform((v) => v || undefined),
+  STRIPE_PRICE_YEARLY: z.string().optional().transform((v) => v || undefined),
+  RAZORPAY_KEY_ID: z.string().optional().transform((v) => v || undefined),
+  RAZORPAY_KEY_SECRET: z.string().optional().transform((v) => v || undefined),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional().transform((v) => v || undefined),
+  RAZORPAY_PLAN_MONTHLY: z.string().optional().transform((v) => v || undefined),
+  RAZORPAY_PLAN_YEARLY: z.string().optional().transform((v) => v || undefined),
   /** Behind the Next.js proxy or a load balancer, trust X-Forwarded-For for client IPs. */
   TRUST_PROXY: bool,
 });

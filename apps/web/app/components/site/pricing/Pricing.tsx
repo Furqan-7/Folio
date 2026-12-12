@@ -6,7 +6,7 @@ import { ButtonLink, container, SectionHeading } from "../ui";
 import { useScrollProgress } from "../useScroll";
 import { PLAN_ORDER, priceFor, rowsFor } from "./shared";
 
-export function Pricing() {
+export function Pricing({ premiumPrice = null }: { premiumPrice?: { main: string; note: string } | null }) {
   const ref = useRef<HTMLDivElement>(null);
   const p = useScrollProgress(ref, { from: 0.9, to: 0.35 });
 
@@ -21,14 +21,14 @@ export function Pricing() {
       <div ref={ref} className="mx-auto mt-[80px] grid max-w-[760px] gap-16 md:grid-cols-2 md:gap-10">
         {PLAN_ORDER.map((plan, i) => {
           const l = PLAN_LIMITS[plan];
-          const price = priceFor(plan);
+          const price = plan === "premium" && premiumPrice ? premiumPrice : priceFor(plan);
           const featured = plan === "free";
           return (
             <div key={plan} className="flex flex-col">
               <div className="mb-5 flex items-baseline justify-between">
                 <h3 className="text-[17px] font-medium tracking-[-0.03em] text-white">{l.name}</h3>
                 <p className="whitespace-nowrap text-right">
-                  <span className={`text-[17px] font-semibold tracking-[-0.03em] ${l.priceMonthlyInr === null ? "text-[#a9a9a9]" : "text-white"}`}>
+                  <span className={`text-[17px] font-semibold tracking-[-0.03em] ${l.priceMonthlyInr === null && !(plan === "premium" && premiumPrice) ? "text-[#a9a9a9]" : "text-white"}`}>
                     {price.main}
                   </span>
                   <span className="ml-2 font-mono text-[11px] text-[#666]">{price.note}</span>
@@ -43,8 +43,8 @@ export function Pricing() {
                   </li>
                 ))}
               </ul>
-              <ButtonLink href="/signup" variant={featured ? "primary" : "secondary"} className="mt-6 self-start">
-                {featured ? "Start reading free" : "Start free, upgrade later"}
+              <ButtonLink href={featured ? "/signup" : "/pricing"} variant={featured ? "primary" : "secondary"} className="mt-6 self-start">
+                {featured ? "Start reading free" : premiumPrice ? "See Premium" : "Start free, upgrade later"}
               </ButtonLink>
             </div>
           );

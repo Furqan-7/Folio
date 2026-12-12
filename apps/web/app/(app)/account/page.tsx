@@ -46,7 +46,14 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       ),
     },
     { label: "Signs in with", value: me.hasPassword ? "Email and password" : "Google" },
-    { label: "Plan", value: me.plan === "premium" ? "Premium" : "Free" },
+    {
+      label: "Plan",
+      value: (
+        <Link href="/billing" className="underline decoration-[#444] underline-offset-[3px] hover:text-white">
+          {me.plan === "premium" ? "Premium" : "Free"}
+        </Link>
+      ),
+    },
     { label: "Member since", value: new Date(me.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) },
   ];
 
