@@ -157,7 +157,11 @@ export const bookRoutes: FastifyPluginAsync = async (app) => {
         .innerJoin(chapters, eq(chapters.id, audioTracks.chapterId))
         .where(eq(chapters.bookId, bookId)),
     ]);
-    const { originalFileKey: _private, rightsCheck: _check, rightsNotes: _notes, addedByUserId: _by, ...book } = found.book;
+    const { originalFileKey: _private, rightsCheck: _check, rightsNotes: _notes, addedByUserId: addedById, ...book } = found.book;
+    // "Added by": the uploader's name, and their profile link only if their profile is public.
+    const adder = addedById
+      ? await db.query.users.findFirst({ where: eq(users.id, addedById), columns: { name: true, username: true, isProfilePublic: true } })
+      : null;
     return {
       book: {
         ...book,
@@ -168,6 +172,7 @@ export const bookRoutes: FastifyPluginAsync = async (app) => {
         ratingCount: found.ratingCount,
         summaryPreview: preview?.text ?? null,
         narratedVoices: narrated.map((n) => n.voiceId),
+        addedBy: adder ? { name: adder.name, username: adder.isProfilePublic ? adder.username : null } : null,
       },
       chapters: list,
       me: req.user ? { shelf: state ?? null, review: myReview ?? null } : null,

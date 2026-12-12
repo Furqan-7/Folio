@@ -1,4 +1,4 @@
-import { QUEUES, redisConnection, type AiJobData, type AudioJobData, type HabitJobData, type ImportJobData } from "@folio/shared";
+import { QUEUES, redisConnection, type AiJobData, type AudioJobData, type HabitJobData, type ImportJobData, type SubmissionJobData } from "@folio/shared";
 import { Queue } from "bullmq";
 
 export interface JobQueue {
@@ -6,6 +6,7 @@ export interface JobQueue {
   enqueueAudio(data: AudioJobData): Promise<void>;
   enqueueAi(data: AiJobData): Promise<void>;
   enqueueHabit(data: HabitJobData): Promise<void>;
+  enqueueSubmission(data: SubmissionJobData): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -32,6 +33,9 @@ export function createJobQueue(redisUrl: string): JobQueue {
     },
     async enqueueHabit(data) {
       await get(QUEUES.habit).add(data.kind, data, RETRIES);
+    },
+    async enqueueSubmission(data) {
+      await get(QUEUES.submission).add(data.kind, data, RETRIES);
     },
     async close() {
       await Promise.all([...queues.values()].map((q) => q.close()));

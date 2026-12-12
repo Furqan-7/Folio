@@ -171,11 +171,27 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
                     </a>
                   ) : book.license === "public-domain" ? (
                     "Public domain"
+                  ) : book.license === "author-grant" ? (
+                    "Shared by the author"
                   ) : (
                     book.license
                   )}
                 </dd>
               </div>
+              {book.addedBy && (
+                <div>
+                  <dt className="font-mono text-[10.5px] text-[#666]">Added by</dt>
+                  <dd className="mt-0.5 text-[#d0d0d0]">
+                    {book.addedBy.username ? (
+                      <Link href={`/u/${book.addedBy.username}`} className="underline decoration-[#444] underline-offset-[3px] hover:text-white">
+                        {book.addedBy.name}
+                      </Link>
+                    ) : (
+                      book.addedBy.name
+                    )}
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt className="font-mono text-[10.5px] text-[#666]">Author</dt>
                 <dd className="mt-0.5 text-[#d0d0d0]">
@@ -188,13 +204,15 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
                 <dd className="mt-0.5 text-[#d0d0d0]">{languageName(book.language)}</dd>
               </div>
             </dl>
-            <p className="mt-5 text-[12px] leading-5 text-[#666]">
-              Rights holder and think this shouldn't be here?{" "}
-              <Link href={`/legal/copyright?book=${book.slug}`} className="text-[#a9a9a9] underline decoration-[#444] underline-offset-[3px] hover:text-white">
-                Report it
+            <div className="mt-5 border-t border-[#191919] pt-4">
+              <Link href={`/report?book=${book.slug}`} className="inline-flex items-center gap-2 text-[12.5px] text-[#a9a9a9] hover:text-white">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+                  <path d="M2.5 11V1.5h6.2l-1.1 2.2 1.1 2.3H2.5" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+                </svg>
+                Report this book
               </Link>
-              .
-            </p>
+              <p className="mt-1 text-[11.5px] leading-[17px] text-[#666]">Copyright problem, wrong details or broken text.</p>
+            </div>
           </section>
         </aside>
       </div>

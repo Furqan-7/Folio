@@ -8,6 +8,8 @@ const LINKS = [
   { href: "/admin/imports", label: "Imports" },
   { href: "/admin/audio", label: "Audio" },
   { href: "/admin/review", label: "Review" },
+  { href: "/admin/submissions", label: "Submissions" },
+  { href: "/admin/reports", label: "Reports" },
 ];
 
 export function AdminNav() {

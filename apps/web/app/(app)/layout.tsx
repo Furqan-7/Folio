@@ -60,7 +60,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Link href="/legal" className={btn.footer}>
               Legal
             </Link>
-            <Link href="/legal/copyright" className={btn.footer}>
+            <Link href="/report" className={btn.footer}>
               Report a book
             </Link>
           </div>

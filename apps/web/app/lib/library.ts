@@ -94,6 +94,8 @@ export interface BookDetail {
     summaryPreview: string | null;
     /** Voices with at least one narrated chapter. Device voice works for every book. */
     narratedVoices: string[];
+    /** Who submitted the book; username only if their profile is public. */
+    addedBy: { name: string; username: string | null } | null;
   };
   chapters: Chapter[];
   me: { shelf: UserBook | null; review: Review | null } | null;

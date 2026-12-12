@@ -14,6 +14,7 @@ import {
   users,
   type ImportLogEntry,
 } from "@folio/db";
+import { announceSubmission, bookSubmissions } from "@folio/db";
 import { authorUpdateSchema, BOOK_STATUSES, bookUpdateSchema, importRequestSchema } from "@folio/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { randomBytes } from "node:crypto";
@@ -25,7 +26,7 @@ import { HttpError, requireAdmin } from "../app";
 const idParam = z.object({ id: z.uuid() });
 
 export const adminRoutes: FastifyPluginAsync = async (app) => {
-  const { db, storage, queue } = app.deps;
+  const { db, storage, queue, mailer, env } = app.deps;
 
   app.addHook("onRequest", async (req) => {
     await requireAdmin(req);
@@ -146,6 +147,14 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     await db.update(books).set({ status: "published", publishedAt: book.publishedAt ?? new Date() }).where(eq(books.id, id));
     // First time out: tell readers who asked for new book alerts.
     if (!book.publishedAt) await queue.enqueueHabit({ kind: "new_book", bookId: id }).catch((err) => req.log.warn({ err }, "Couldn't queue new book alerts"));
+    // A submitted book that waited as a draft: tell the uploader it's live.
+    if (!book.publishedAt && book.addedByUserId) {
+      const sub = await db.query.bookSubmissions.findFirst({ where: eq(bookSubmissions.bookId, id), columns: { id: true } });
+      if (sub) {
+        await db.update(bookSubmissions).set({ importError: null }).where(eq(bookSubmissions.id, sub.id));
+        await announceSubmission(db, mailer, env.WEB_URL, sub.id, "live").catch((err) => req.log.warn({ err }, "Couldn't tell the uploader"));
+      }
+    }
     return loadBook(id);
   });
 

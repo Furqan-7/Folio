@@ -99,6 +99,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <ButtonLink href="/people" variant="secondary">
           Find readers
         </ButtonLink>
+        <ButtonLink href="/submissions" variant="secondary">
+          Your submissions
+        </ButtonLink>
       </div>
 
       <section className="mt-14">

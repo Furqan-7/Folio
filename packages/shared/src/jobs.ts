@@ -4,6 +4,7 @@ export const QUEUES = {
   audio: "audio",
   ai: "ai",
   habit: "habit",
+  submission: "submission",
 } as const;
 
 export interface ImportJobData {
@@ -43,3 +44,8 @@ export type HabitJobData = { kind: "tick" } | { kind: "new_book"; bookId: string
 
 /** How often the reminder tick runs. Reminders go out within this many minutes of the chosen time. */
 export const HABIT_TICK_MINUTES = 5;
+
+/** Submission queue: "check" runs the automatic checks; "import" adds an approved submission to the library. */
+export type SubmissionJobData =
+  | { kind: "check"; submissionId: string }
+  | { kind: "import"; submissionId: string; summaries: boolean; voiceId: string | null };

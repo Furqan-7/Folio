@@ -31,6 +31,9 @@ export const OPEN_LICENSES = {
 } as const;
 export type OpenLicenseId = keyof typeof OPEN_LICENSES;
 
+/** License id for a book its author gave Folio permission to share, through a submission an admin approved. */
+export const AUTHOR_GRANT = "author-grant";
+
 export interface RightsInput {
   creators: Creator[];
   /** Year the text being hosted was first published (original, or the translation if translated). */
@@ -42,6 +45,8 @@ export interface RightsInput {
   sourceSaysUsPublicDomain?: boolean;
   /** An open license that covers the text itself. */
   openLicense?: OpenLicenseId | null;
+  /** The living author gave permission (an approved submission). */
+  authorGrant?: boolean;
   /** Defaults to the current year. */
   year?: number;
 }
@@ -121,12 +126,18 @@ export function checkRights(input: RightsInput): RightsCheck {
       : { status: "unknown", reason: `${l.name} forbids commercial use; an admin must confirm it is only served on the free plan.` };
   }
 
+  if (input.authorGrant) {
+    license = { status: "pass", reason: "The author gave Folio permission to share this book; an admin approved the submission." };
+  }
+
   const publicDomain = india.status === "pass" && us.status === "pass";
   const publishable = publicDomain || license?.status === "pass";
   const summary = publishable
     ? publicDomain
       ? "Public domain in India and the US."
-      : "Open license."
+      : input.authorGrant
+        ? "Shared with the author's permission."
+        : "Open license."
     : [india.status !== "pass" ? `India: ${india.reason}` : null, us.status !== "pass" ? `US: ${us.reason}` : null]
         .filter(Boolean)
         .join(" ");
@@ -141,6 +152,8 @@ export interface BookRightsFields {
   translatorDeathYear: number | null;
   sourceSaysUsPublicDomain: boolean;
   license: string;
+  /** Where the text came from. A CC0 dedication from a source like Standard Ebooks covers only their edition's changes, never the underlying text; from a submission it is the rights holder's own. */
+  source?: string;
 }
 
 /** Re-runs the rights check for a stored book. Used by the importer and whenever an admin edits it. */
@@ -151,12 +164,14 @@ export function checkBookRights(
 ): RightsCheck {
   const creators: Creator[] = [{ name: author.name, role: "author", deathYear: author.deathYear }];
   if (book.translatorName) creators.push({ name: book.translatorName, role: "translator", deathYear: book.translatorDeathYear });
-  const openLicense = book.license in OPEN_LICENSES && book.license !== "CC0-1.0" ? (book.license as OpenLicenseId) : null;
+  const ownCc0 = book.license === "CC0-1.0" && book.source === "submission";
+  const openLicense = book.license in OPEN_LICENSES && (book.license !== "CC0-1.0" || ownCc0) ? (book.license as OpenLicenseId) : null;
   return checkRights({
     creators,
     publicationYear: book.publicationYear,
     sourceSaysUsPublicDomain: book.sourceSaysUsPublicDomain,
     openLicense,
+    authorGrant: book.license === AUTHOR_GRANT,
     year,
   });
 }

@@ -1,6 +1,6 @@
 import { createDb } from "@folio/db";
 import { claude, embedderFromEnv } from "@folio/ai";
-import { HABIT_TICK_MINUTES, QUEUES, redisConnection, type AiJobData, type AudioJobData, type HabitJobData, type ImportJobData } from "@folio/shared";
+import { HABIT_TICK_MINUTES, QUEUES, redisConnection, type AiJobData, type AudioJobData, type HabitJobData, type ImportJobData, type SubmissionJobData } from "@folio/shared";
 import { createStorage } from "@folio/storage";
 import { Queue, Worker } from "bullmq";
 import { runAi } from "./ai/run";
@@ -11,6 +11,8 @@ import { createMailer, expoPusher } from "./habit/deliver";
 import { runHabit } from "./habit/run";
 import { runImport } from "./import";
 import { createFetcher } from "./sources/fetch";
+import { runSubmissionCheck } from "./submissions/check";
+import { runSubmissionImport } from "./submissions/import";
 
 const env = loadEnv();
 const { db, client } = createDb(env.DATABASE_URL, { max: 4 });
@@ -103,8 +105,50 @@ habitWorker.on("error", (err) => console.error("[worker]", err));
 const habitQueue = new Queue<HabitJobData>(QUEUES.habit, { connection: redisConnection(env.REDIS_URL) });
 await habitQueue.upsertJobScheduler("habit-tick", { every: HABIT_TICK_MINUTES * 60_000 }, { name: "tick", data: { kind: "tick" }, opts: { removeOnComplete: 100, removeOnFail: 500 } });
 
+// Book submissions: automatic checks, then import once an admin approves.
+const producers = {
+  ai: new Queue<AiJobData>(QUEUES.ai, { connection: redisConnection(env.REDIS_URL) }),
+  audio: new Queue<AudioJobData>(QUEUES.audio, { connection: redisConnection(env.REDIS_URL) }),
+};
+const retries = { attempts: 5, backoff: { type: "exponential", delay: 60_000 }, removeOnComplete: 1000, removeOnFail: 5000 } as const;
+const submissionCtx = {
+  db,
+  storage: ctx.storage,
+  fetcher: ctx.fetcher,
+  openLibraryLookup: env.OPEN_LIBRARY_LOOKUP,
+  llm: aiCtx.llm,
+  clamav: env.CLAMAV_HOST ? { host: env.CLAMAV_HOST, port: env.CLAMAV_PORT } : null,
+  mailer: habitCtx.mailer,
+  webUrl: env.WEB_URL,
+  enqueue: {
+    ai: async (id: string) => void (await producers.ai.add("ai", { aiJobId: id }, retries)),
+    audio: async (id: string) => void (await producers.audio.add("generate-audio", { audioJobId: id }, retries)),
+    newBook: async (bookId: string) => void (await habitQueue.add("new_book", { kind: "new_book", bookId }, { removeOnComplete: 100, removeOnFail: 500 })),
+  },
+};
+const submissionWorker = new Worker<SubmissionJobData>(
+  QUEUES.submission,
+  async (job) => {
+    const outcome = job.data.kind === "check" ? await runSubmissionCheck(submissionCtx, job.data.submissionId) : await runSubmissionImport(submissionCtx, job.data);
+    console.log(`[submission] ${job.data.kind} ${job.data.submissionId}: ${outcome.status}`);
+    return outcome;
+  },
+  { connection: redisConnection(env.REDIS_URL), concurrency: 1 },
+);
+submissionWorker.on("ready", () => console.log("[worker] waiting for submission jobs"));
+submissionWorker.on("error", (err) => console.error("[worker]", err));
+
 const close = async () => {
-  await Promise.all([worker.close(), audioWorker.close(), aiWorker.close(), habitWorker.close(), habitQueue.close()]);
+  await Promise.all([
+    worker.close(),
+    audioWorker.close(),
+    aiWorker.close(),
+    habitWorker.close(),
+    submissionWorker.close(),
+    habitQueue.close(),
+    producers.ai.close(),
+    producers.audio.close(),
+  ]);
   await client.end();
   process.exit(0);
 };

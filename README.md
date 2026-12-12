@@ -36,9 +36,11 @@ Built so far, following the spec's build order:
 | | Challenges | Minutes or books between two dates, with friends (invite link) or a club, standings from the same reading time as streaks |
 | | Premium billing | Pricing page with prices read from Stripe and Razorpay, checkout on the provider's page, billing page (plan, renewal, cancel, keep, change card, payment history and invoices), signed and de-duplicated webhooks, plan follows the subscription, failed-payment email and notice |
 | | Wrapped | Your year in books at `/me/wrapped`, counted in your own time zone: total time (reading and listening), days, pages, longest streak, biggest day, minutes by month with a table view, best weekday and time of day, top books, genres and authors, books finished, a line you saved, badges and goal; shareable as an image card. Private to you |
+| | Submissions | Readers and authors send an EPUB or PDF with a rights declaration (their own book, public domain with dates, or CC0 / CC BY / CC BY-SA); confirmed email and 3 a day; the file stays private. Automatic checks: the file opens, ClamAV virus scan (when set up), duplicates, India and US rights rules checked against Open Library, a Claude content scan (when the key is set), quality (word count, scanned pages). A failed file, virus or copyright check rejects at once with the reason; the rest go to the admin queue to approve (import, publish, optionally queue summaries and narration), reject or ask for changes. Email and in-app notice at every step; "Added by" on the book page |
+| | Reports | "Report this book" on every book page and a public report form (no account needed for rights holders); admin list to take a book down (closes every open report on it) or dismiss, with an email to the reporter |
 | | Sharing | Highlights and Wrapped as image cards (1080 × 1920 story, 1200 × 675 post), drawn on the device; share sheet where the browser has one, else download |
 
-Not built yet: submissions and the public info pages (rest of phase 6). Social features are web only for now; the mobile app has none of them yet. The mobile app has not been released to the
+Not built yet: the public info pages (rest of phase 6). Social features are web only for now; the mobile app has none of them yet. The mobile app has not been released to the
 App Store or Google Play: that needs your Apple and Google developer accounts (see "Mobile app").
 
 ## Layout
@@ -176,6 +178,16 @@ Not built: billing inside the mobile app through the App Store and Google Play (
 require their own billing for digital subscriptions sold in apps). The app doesn't sell Premium.
 Tested against fakes of both providers' APIs, not against live accounts: run one real test-mode
 purchase with each provider before launch.
+
+### Book submissions
+
+The worker checks every submission (`apps/worker/src/submissions`). Without `CLAMAV_HOST` the virus
+scan is recorded as "not run" and the admin page warns before anyone downloads the file; run
+`clamd` (for example the `clamav/clamav` Docker image, port 3310) to switch it on. Without
+`ANTHROPIC_API_KEY` the content scan is "not run" too. PDFs are turned into plain text: chapters
+come from "Chapter …" headings, or 4,000-word parts when there are none; layout and images are
+lost, and scans of pages (no text layer) are refused by the quality check. Uploads go through the
+web app's `/api` proxy, whose body limit is raised to 60 MB in `next.config.ts`.
 
 ### Offline reading (web)
 

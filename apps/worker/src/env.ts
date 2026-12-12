@@ -36,6 +36,9 @@ const schema = z.object({
   MAIL_FROM: z.string().default("Folio <hello@example.com>"),
   /** Optional: only needed if push security is turned on for the Expo project. */
   EXPO_ACCESS_TOKEN: z.string().optional().transform((v) => v || undefined),
+  // Virus scan for book submissions: a ClamAV daemon (clamd) reachable over TCP. Empty = not run.
+  CLAMAV_HOST: z.string().optional().transform((v) => v || undefined),
+  CLAMAV_PORT: z.coerce.number().int().default(3310),
   OPEN_LIBRARY_LOOKUP: z
     .enum(["true", "false", "1", "0", ""])
     .default("true")

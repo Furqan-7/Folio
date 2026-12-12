@@ -10,7 +10,7 @@ import { memoryMailer } from "../src/lib/mailer";
 import { createRazorpay, createStripe } from "../src/lib/billing";
 import type { DictionaryProvider } from "../src/lib/dictionary";
 import type { JobQueue } from "../src/lib/queue";
-import type { HabitJobData } from "@folio/shared";
+import type { HabitJobData, SubmissionJobData } from "@folio/shared";
 
 const BASE = process.env.TEST_DATABASE_URL ?? "postgres://folio:folio@localhost:5432/folio_test";
 
@@ -39,6 +39,7 @@ export async function setup() {
   const mailer = memoryMailer();
   const enqueued: string[] = [];
   const habitJobs: HabitJobData[] = [];
+  const submissionJobs: SubmissionJobData[] = [];
   const queueState = { down: false };
   const queue: JobQueue = {
     async enqueueImport(d) {
@@ -51,6 +52,10 @@ export async function setup() {
     },
     async enqueueHabit(d) {
       habitJobs.push(d);
+    },
+    async enqueueSubmission(d) {
+      if (queueState.down) throw new Error("connect ECONNREFUSED 127.0.0.1:6379");
+      submissionJobs.push(d);
     },
     async enqueueAi(d) {
       if (queueState.down) throw new Error("connect ECONNREFUSED 127.0.0.1:6379");
@@ -113,6 +118,7 @@ export async function setup() {
     mailer,
     enqueued,
     habitJobs,
+    submissionJobs,
     queueState,
     lookups,
     dictionaryState,

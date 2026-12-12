@@ -18,7 +18,7 @@ import {
   uuid,
   vector,
 } from "drizzle-orm/pg-core";
-import type { AiJobKind, InsightKind, RightsCheck } from "@folio/shared";
+import type { AiJobKind, InsightKind, RightsCheck, SubmissionChecks } from "@folio/shared";
 
 /*
  * The 14 core tables from the spec, the two submission tables, and the tables auth and the import
@@ -572,18 +572,30 @@ export const bookSubmissions = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     /** Private storage key. Never public. */
     fileUrl: text().notNull(),
+    fileType: text().$type<"epub" | "pdf">().notNull().default("epub"),
+    fileName: text(),
+    fileSize: integer().notNull().default(0),
+    /** sha256 of the file, to spot the same file sent twice. */
+    fileHash: text(),
     title: text().notNull(),
     author: text().notNull(),
     language: text().notNull().default("en"),
     genreIds: integer().array().notNull().default(sql`'{}'::integer[]`),
     description: text(),
+    isbn: text(),
+    /** Private storage key of the cover the uploader sent, if any. Made public only on approval. */
     coverUrl: text(),
     rightsType: rightsTypeEnum().notNull(),
     rightsDetails: jsonb().notNull().$type<Record<string, unknown>>(),
     status: submissionStatusEnum().notNull().default("submitted"),
-    checkResults: jsonb().$type<Record<string, unknown>>(),
+    checkResults: jsonb().$type<SubmissionChecks>(),
     reviewerId: uuid().references(() => users.id, { onDelete: "set null" }),
     rejectReason: text(),
+    /** What the reviewer asked the uploader to change. */
+    reviewNote: text(),
+    reviewedAt: timestamp({ withTimezone: true }),
+    /** Why importing an approved submission failed, so an admin can retry it. */
+    importError: text(),
     bookId: uuid().references(() => books.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -604,9 +616,12 @@ export const bookReports = pgTable(
     details: text(),
     contactEmail: text(),
     status: reportStatusEnum().notNull().default("open"),
+    reviewerId: uuid().references(() => users.id, { onDelete: "set null" }),
+    resolution: text(),
+    resolvedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index().on(t.status)],
+  (t) => [index().on(t.status), index().on(t.bookId)],
 );
 
 // ─── Operations ─────────────────────────────────────────────────────────────

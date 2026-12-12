@@ -186,6 +186,7 @@ export const accountRoutes: FastifyPluginAsync = async (app) => {
     for (const f of files) {
       if (f.status === "approved") continue; // The book is public now; its file belongs to the library.
       await storage.remove("private", f.fileUrl).catch(() => undefined);
+      if (f.coverUrl) await storage.remove("private", f.coverUrl).catch(() => undefined);
     }
     reply.clearCookie("folio_session", { path: "/" });
     return { ok: true };

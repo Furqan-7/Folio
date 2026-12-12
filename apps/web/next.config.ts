@@ -19,7 +19,9 @@ const config: NextConfig = {
   poweredByHeader: false,
   // Don't let `next dev` write AGENTS.md into the app.
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  // Book submissions can be up to 50 MB, and every /api request passes through proxy.ts (whose
+  // body buffer defaults to 10 MB). A little headroom for the form fields and cover.
+  experimental: { agentUpgrade: false, proxyClientMaxBodySize: "60mb" },
   transpilePackages: ["@folio/shared"],
   // The browser only ever talks to this origin. /api/* is proxied to the API, so session cookies
   // are first-party and no CORS is needed.
