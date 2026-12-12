@@ -39,9 +39,11 @@ Built so far, following the spec's build order:
 | | Submissions | Readers and authors send an EPUB or PDF with a rights declaration (their own book, public domain with dates, or CC0 / CC BY / CC BY-SA); confirmed email and 3 a day; the file stays private. Automatic checks: the file opens, ClamAV virus scan (when set up), duplicates, India and US rights rules checked against Open Library, a Claude content scan (when the key is set), quality (word count, scanned pages). A failed file, virus or copyright check rejects at once with the reason; the rest go to the admin queue to approve (import, publish, optionally queue summaries and narration), reject or ask for changes. Email and in-app notice at every step; "Added by" on the book page |
 | | Reports | "Report this book" on every book page and a public report form (no account needed for rights holders); admin list to take a book down (closes every open report on it) or dismiss, with an email to the reporter |
 | | Sharing | Highlights and Wrapped as image cards (1080 × 1920 story, 1200 × 675 post), drawn on the device; share sheet where the browser has one, else download |
+| | Analytics | Admin → Analytics for 7, 30 or 90 days: readers today / 7 / 30 days, accounts and Premium, readers and time (reading vs listening) per day as charts with a table view, sessions and books finished, live streaks by length, feature use (summaries, Ask, Explain, listening, downloads, sharing, Wrapped, clubs, challenges), weekly sign-up cohorts with 4-week retention, most read books. All counted from Folio's own tables |
+| | Monitoring | Sentry for the API, worker (failed jobs) and web (server and browser errors), each only when its DSN is set, with user details, cookies, headers, bodies and query strings turned off. PostHog page and feature analytics in the browser only when `NEXT_PUBLIC_POSTHOG_KEY` is set and the visitor allows it (consent box, "Cookie settings" in every footer, no autocapture or recordings, query strings stripped) |
 | | Public pages | About (mission, live library counts, rights rules, team), Download the app (store links and QR codes once `PLAY_STORE_URL` / `APP_STORE_URL` are set; until then it says the apps aren't in the stores), For authors (what you can send, the review steps and checks, what you get), Help center (18 guides whose limits come from the product's own constants, search, FAQ), Contact (form kept in an admin inbox, emailed to `SUPPORT_EMAIL` when set, with replies going to the sender) |
 
-Not built yet: analytics (rest of phase 6) and a blog. Social features are web only for now; the mobile app has none of them yet. The mobile app has not been released to the
+Not built yet: a blog. Social features are web only for now; the mobile app has none of them yet. The mobile app has not been released to the
 App Store or Google Play: that needs your Apple and Google developer accounts (see "Mobile app").
 
 ## Layout
@@ -197,6 +199,14 @@ Facts only the business can give stay visible as gaps until they are filled in: 
 `apps/web/app/about/page.tsx`) and the store links (`PLAY_STORE_URL`, `APP_STORE_URL`, read by the
 web app). Contact messages always land in Admin → Messages; set `SUPPORT_EMAIL` for the API to
 email each one there as well.
+
+### Monitoring and analytics
+
+Admin → Analytics needs nothing extra: it counts from the database. For error reports set
+`SENTRY_DSN` (API, worker and the web server) and `NEXT_PUBLIC_SENTRY_DSN` (browser, read when the
+web app is built). Source maps are not uploaded, so browser stack traces are minified. For product
+analytics set `NEXT_PUBLIC_POSTHOG_KEY` (and `NEXT_PUBLIC_POSTHOG_HOST` if you aren't on PostHog's EU
+cloud) before building the web app; visitors are asked before anything loads.
 
 ### Offline reading (web)
 

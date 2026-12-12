@@ -30,6 +30,7 @@ import { challengeRoutes } from "./routes/challenges";
 import { habitRoutes } from "./routes/habit";
 import { meRoutes } from "./routes/me";
 import { siteRoutes } from "./routes/site";
+import { adminAnalyticsRoutes } from "./routes/admin-analytics";
 
 export interface Deps {
   env: Env;
@@ -43,6 +44,8 @@ export interface Deps {
   embedder: Embedder | null;
   /** Stripe and Razorpay; either is null when not set up. */
   billing: Billing;
+  /** Sends unexpected errors to error monitoring (Sentry when SENTRY_DSN is set). */
+  reportError?: (err: Error, context: Record<string, unknown>) => void;
 }
 
 declare module "fastify" {
@@ -123,6 +126,8 @@ export async function buildApp(deps: Deps) {
       return reply.code(err.statusCode).send({ error: err.message });
     }
     req.log.error(err);
+    // Only the route and method: never the body, cookies or the reader's details.
+    deps.reportError?.(err, { method: req.method, route: req.routeOptions.url ?? "unknown" });
     return reply.code(500).send({ error: "Something went wrong on our side. Try again in a moment." });
   });
 
@@ -142,6 +147,7 @@ export async function buildApp(deps: Deps) {
   await app.register(adminRoutes, { prefix: "/admin" });
   await app.register(adminAudioRoutes, { prefix: "/admin" });
   await app.register(adminAiRoutes, { prefix: "/admin" });
+  await app.register(adminAnalyticsRoutes, { prefix: "/admin" });
   await app.register(aiRoutes);
   if (deps.storage.driver === "local") await app.register(fileRoutes, { prefix: "/files" });
 

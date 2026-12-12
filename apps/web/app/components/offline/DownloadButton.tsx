@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { api } from "../../lib/client";
 import { useEffect, useState } from "react";
 import type { Plan } from "@folio/shared";
 import { btn } from "../site/ui";
@@ -30,6 +31,7 @@ export function DownloadButton({ slug, plan }: { slug: string; plan: Plan }) {
         onProgress: (d, t) => setProgress([d, t]),
       });
       setState(m);
+      void api("/me/feature-events", { body: { feature: "download", bookId: m.book.id } });
     } catch (err) {
       setError(err instanceof DownloadError ? err.message : "The download stopped. Try again.");
     } finally {

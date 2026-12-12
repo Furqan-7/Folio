@@ -24,3 +24,15 @@ export const contactSchema = z.object({
   website: z.string().max(200).optional(),
 });
 export type ContactInput = z.infer<typeof contactSchema>;
+
+/**
+ * What error monitoring (Sentry) may collect: nothing about the person. No user fields, cookies,
+ * headers, request or response bodies, or query strings; just the error, its stack and our own tags.
+ */
+export const SENTRY_DATA_COLLECTION = {
+  userInfo: false,
+  cookies: false,
+  httpHeaders: false,
+  httpBodies: [] as never[],
+  urlQueryParams: false,
+} as const;

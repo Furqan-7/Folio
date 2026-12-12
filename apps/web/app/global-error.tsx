@@ -1,8 +1,13 @@
 "use client";
+import * as Sentry from "@sentry/nextjs";
+import { useEffect } from "react";
 import "./globals.css";
 
 /** Last resort, when the root layout itself fails: no shared components, just the essentials. */
-export default function GlobalError({ retry }: { error: unknown; retry: () => void }) {
+export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
+  useEffect(() => {
+    Sentry.captureException(error);
+  }, [error]);
   return (
     <html lang="en" className="dark">
       <body className="flex min-h-screen items-center bg-[#0f0f0f] font-sans antialiased">

@@ -137,6 +137,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
           <li>Your reading: books on your shelves, where you are in each book, reading and listening time, streaks, goals, highlights, notes and bookmarks.</li>
           <li>What you write or send: reviews, questions to “Ask the book”, book submissions and reports.</li>
           <li>Basic technical logs (IP address, time, the page or action, errors), kept to keep Folio secure and working.</li>
+          <li>Which features you use, such as asking the book a question or sharing a card: just the feature, the time and the book, never what you wrote.</li>
+          <li>If you allow analytics cookies: which pages and features you use, through PostHog. See the <Link href="/legal/cookies">cookie policy</Link>.</li>
         </ul>
         <h2>Why we use it</h2>
         <ul>
@@ -153,7 +155,12 @@ export const LEGAL_DOCS: LegalDoc[] = [
           <li>Hosting and storage: our database and file storage, kept in <Op k="dataRegion" />.</li>
           <li>Email delivery: <Op k="emailProvider" />.</li>
           <li>Google, if you choose to sign in with Google.</li>
-          <li>Our AI provider, for summaries, voices and answers. We’ll name it here before AI features launch.</li>
+          <li>
+            Our AI providers: Anthropic (Claude) for summaries, answers, explanations and checking submitted books; OpenAI or ElevenLabs for
+            narration voices; Voyage AI or OpenAI for searching a book’s text. They receive book text and your question, not your name or email.
+          </li>
+          <li>Error monitoring (Sentry), when it’s switched on: error reports with no names, emails, cookies or what you wrote.</li>
+          <li>Product analytics (PostHog), only if you allow analytics cookies.</li>
           <li>Payment processors (Razorpay, Stripe, Apple, Google), once Premium is on sale. We never see your full card number.</li>
         </ul>
         <p>We also share data when the law requires it, for example a valid court order.</p>
@@ -196,12 +203,12 @@ export const LEGAL_DOCS: LegalDoc[] = [
   {
     slug: "cookies",
     title: "Cookie policy",
-    summary: "The cookies Folio sets on the web, and why. There are two, and both are needed to sign in.",
+    summary: "The cookies Folio sets on the web, and why. Two are needed to sign in; analytics cookies are only set if you agree.",
     body: (
       <>
         <p>
-          A cookie is a small file a website stores in your browser. Folio sets two, and only to keep you signed in. We don’t use advertising
-          cookies or cross-site trackers, and we don’t run analytics today.
+          A cookie is a small file a website stores in your browser. Folio always sets two, only to keep you signed in. Analytics cookies are
+          set only if you say yes. We don’t use advertising cookies or cross-site trackers.
         </p>
         <h2>The cookies we set</h2>
         <Cookies />
@@ -209,10 +216,17 @@ export const LEGAL_DOCS: LegalDoc[] = [
           Both are strictly necessary: without them you can’t sign in. They’re sent only to Folio, can’t be read by scripts on the page, and are
           sent only over secure connections on the live site.
         </p>
-        <h2>If we add analytics</h2>
+        <h2>Analytics, only with your consent</h2>
         <p>
-          If we start measuring how Folio is used, we’ll update this page first, list each cookie or tool, and ask for your consent where the law
-          requires it.
+          When Folio turns on product analytics, a box at the bottom of the page asks first. If you choose <strong>Allow analytics</strong>,
+          PostHog sets a cookie named <code>ph_…_posthog</code> (kept for up to a year) and counts which pages you visit and which features you
+          use. It doesn’t record what you read, write or search for, and doesn’t record your screen. If you choose <strong>No thanks</strong>,
+          nothing is loaded and no cookie is set. Your choice is kept in your browser’s local storage, and you can change it any time from{" "}
+          <strong>Cookie settings</strong> at the bottom of every page.
+        </p>
+        <p>
+          Separately, Folio counts uses of a few features on its own servers (for example asking the book a question or sharing a card) to see what
+          is useful. That uses no cookies, is tied to your account, and never includes what you wrote.
         </p>
         <h2>Controlling cookies</h2>
         <p>

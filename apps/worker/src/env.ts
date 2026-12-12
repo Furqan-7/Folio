@@ -2,6 +2,8 @@ import { z } from "zod";
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  /** Error monitoring. Empty: failures are only logged. */
+  SENTRY_DSN: z.string().optional().transform((v) => v || undefined),
   DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().default("redis://localhost:6379"),
   STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),

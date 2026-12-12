@@ -5,6 +5,7 @@ import { getMe } from "../lib/server";
 import { AppNav } from "./AppNav";
 import { HeaderHabit } from "../components/habit/HeaderHabit";
 import { Avatar } from "../components/people/Avatar";
+import { CookieSettingsLink } from "../components/analytics/Consent";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const me = await getMe();
@@ -69,6 +70,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Link href="/report" className={btn.footer}>
               Report a book
             </Link>
+            <CookieSettingsLink className={btn.footer} />
           </div>
         </div>
       </footer>

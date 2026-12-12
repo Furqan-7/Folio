@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Mark, Wordmark } from "../brand/Marks";
 import { btn, container } from "../ui";
+import { CookieSettingsLink } from "../../analytics/Consent";
 import { FOOTER_COLUMNS, LEGAL_LINKS } from "./shared";
 
 export function Footer({ children }: { children?: React.ReactNode }) {
@@ -42,6 +43,7 @@ export function Footer({ children }: { children?: React.ReactNode }) {
                 </Link>
               </li>
             ))}
+            <CookieSettingsLink asListItem className="transition-colors hover:text-white" />
           </ul>
         </div>
       </div>

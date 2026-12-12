@@ -7,6 +7,7 @@ import { freeDictionary } from "./lib/dictionary";
 import { createMailer } from "./lib/mailer";
 import { createJobQueue } from "./lib/queue";
 import { billingFromEnv } from "./lib/billing";
+import { errorReporter } from "./lib/monitoring";
 
 const env = loadEnv();
 const { db, client } = createDb(env.DATABASE_URL);
@@ -18,6 +19,7 @@ const app = await buildApp({ env, db, storage, mailer, queue, dictionary: freeDi
   llm: env.ANTHROPIC_API_KEY ? claude({ apiKey: env.ANTHROPIC_API_KEY, model: env.AI_MODEL }) : null,
   embedder: embedderFromEnv(env),
   billing: billingFromEnv(env),
+  reportError: errorReporter(env),
 });
 
 const close = async () => {

@@ -1,4 +1,4 @@
-import { askMessages, authors, bookChunks, bookInsights, books, chapters, eq, sql, summaries, userBooks, users } from "@folio/db";
+import { askMessages, authors, featureEvents, bookChunks, bookInsights, books, chapters, eq, sql, summaries, userBooks, users } from "@folio/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sessionCookie, setup } from "./helpers";
 
@@ -168,6 +168,11 @@ describe("Ask the book", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json().message.answer).toContain("plain words");
     expect(t.aiState.prompts.at(-1)).toContain("born of a respectable family");
+    // Counted for the admin's analytics, with no content.
+    const counted = await t.db.select().from(featureEvents).where(eq(featureEvents.feature, "explain"));
+    expect(counted.length).toBeGreaterThanOrEqual(1);
+    const asks = await t.db.select().from(featureEvents).where(eq(featureEvents.feature, "ask"));
+    expect(asks.length).toBeGreaterThanOrEqual(1);
     t.aiState.down = true;
     const down = await t.app.inject({ method: "POST", url: "/books/emma/explain", headers: { cookie: premium }, payload: { chapter: 2, start, end: start + text.length, text } });
     t.aiState.down = false;

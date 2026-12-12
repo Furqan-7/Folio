@@ -54,7 +54,7 @@ export function Panel({ title, aside, children, className = "" }: { title?: stri
   );
 }
 
-export function Stat({ label, value, href }: { label: string; value: number; href?: string }) {
+export function Stat({ label, value, href }: { label: string; value: number | string; href?: string }) {
   const body = (
     <>
       <p className="font-mono text-[11px] text-[#666]">{label}</p>

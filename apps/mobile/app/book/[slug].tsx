@@ -89,6 +89,8 @@ export default function BookScreen() {
     try {
       const m = await downloadBook(user, data!, (done, total) => setProgress(`${done} of ${total}`));
       setSaved(m);
+      // Counted for the admin's analytics; never blocks the download.
+      api("/me/feature-events", { method: "POST", body: { feature: "download", bookId: data!.book.id } }).catch(() => undefined);
     } catch (e) {
       setNote(e instanceof Error ? e.message : "The download stopped.");
     } finally {

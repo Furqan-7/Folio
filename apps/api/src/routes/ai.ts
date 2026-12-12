@@ -35,6 +35,7 @@ import {
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { HttpError, requireUser } from "../app";
+import { track, trackDaily } from "../lib/features";
 import { loadChapterText } from "../lib/text";
 
 const slugParam = z.object({ slug: z.string().max(120) });
@@ -88,6 +89,7 @@ export const aiRoutes: FastifyPluginAsync = async (app) => {
     const long = pick("long");
     const chapterRows = rows.filter((r) => r.length === "chapter");
     const view = (r: (typeof rows)[number] | undefined) => (r ? { text: r.text, audioUrl: r.audioUrl, audioDurationSec: r.audioDurationSec } : null);
+    if (req.user && rows.length) await trackDaily(db, "summary_view", req.user.id, book.id);
     return {
       plan,
       short: allowed.has("short") ? view(short) : null,
@@ -238,6 +240,7 @@ export const aiRoutes: FastifyPluginAsync = async (app) => {
         .insert(askMessages)
         .values({ userId: user.id, bookId: book.id, kind: "ask", question: body.question, answer: out.data.answer.trim(), sources, upToChapter: upTo.number })
         .returning();
+      await track(db, "ask", user.id, book.id);
       return { message: saved, allowance: await allowance(user.id, user.plan) };
     } catch (err) {
       aiFailed(err);
@@ -267,6 +270,7 @@ export const aiRoutes: FastifyPluginAsync = async (app) => {
         .insert(askMessages)
         .values({ userId: user.id, bookId: book.id, kind: "explain", question: body.text, answer: out.text, sources: [], upToChapter: ch.number })
         .returning();
+      await track(db, "explain", user.id, book.id);
       return { message: saved, allowance: await allowance(user.id, user.plan) };
     } catch (err) {
       aiFailed(err);

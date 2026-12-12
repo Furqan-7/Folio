@@ -15,6 +15,7 @@
     "@folio/db": "workspace:*",
     "@folio/shared": "workspace:*",
     "@folio/storage": "workspace:*",
+    "@sentry/node": "^11.27.0",
     "bullmq": "^6.7.13",
     "fast-xml-parser": "^5.12.1",
     "ioredis": "^5.11.1",

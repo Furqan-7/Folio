@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/admin/submissions", label: "Submissions" },
   { href: "/admin/reports", label: "Reports" },
   { href: "/admin/messages", label: "Messages" },
+  { href: "/admin/analytics", label: "Analytics" },
 ];
 
 export function AdminNav() {

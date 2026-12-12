@@ -7,6 +7,7 @@ import { runAi } from "./ai/run";
 import { runAudio } from "./audio/run";
 import { elevenLabsTts, openAiTts } from "./audio/tts";
 import { loadEnv } from "./env";
+import { startMonitoring, watch } from "./monitoring";
 import { createMailer, expoPusher } from "./habit/deliver";
 import { runHabit } from "./habit/run";
 import { runImport } from "./import";
@@ -15,6 +16,7 @@ import { runSubmissionCheck } from "./submissions/check";
 import { runSubmissionImport } from "./submissions/import";
 
 const env = loadEnv();
+startMonitoring(env.SENTRY_DSN, env.NODE_ENV);
 const { db, client } = createDb(env.DATABASE_URL, { max: 4 });
 const ctx = {
   db,
@@ -40,6 +42,7 @@ const worker = new Worker<ImportJobData>(
 
 worker.on("ready", () => console.log("[worker] waiting for import jobs"));
 worker.on("error", (err) => console.error("[worker]", err));
+watch(worker, "import");
 
 const audioCtx = {
   db,
@@ -62,6 +65,7 @@ const audioWorker = new Worker<AudioJobData>(
 );
 audioWorker.on("ready", () => console.log("[worker] waiting for audio jobs"));
 audioWorker.on("error", (err) => console.error("[worker]", err));
+watch(audioWorker, "audio");
 
 const aiCtx = {
   db,
@@ -83,6 +87,7 @@ const aiWorker = new Worker<AiJobData>(
 );
 aiWorker.on("ready", () => console.log("[worker] waiting for AI jobs"));
 aiWorker.on("error", (err) => console.error("[worker]", err));
+watch(aiWorker, "ai");
 
 const habitCtx = {
   db,
@@ -101,6 +106,7 @@ const habitWorker = new Worker<HabitJobData>(
 );
 habitWorker.on("ready", () => console.log("[worker] waiting for habit jobs"));
 habitWorker.on("error", (err) => console.error("[worker]", err));
+watch(habitWorker, "habit");
 // The reminder tick. Upserting keeps exactly one schedule however many workers start.
 const habitQueue = new Queue<HabitJobData>(QUEUES.habit, { connection: redisConnection(env.REDIS_URL) });
 await habitQueue.upsertJobScheduler("habit-tick", { every: HABIT_TICK_MINUTES * 60_000 }, { name: "tick", data: { kind: "tick" }, opts: { removeOnComplete: 100, removeOnFail: 500 } });
@@ -137,6 +143,7 @@ const submissionWorker = new Worker<SubmissionJobData>(
 );
 submissionWorker.on("ready", () => console.log("[worker] waiting for submission jobs"));
 submissionWorker.on("error", (err) => console.error("[worker]", err));
+watch(submissionWorker, "submission");
 
 const close = async () => {
   await Promise.all([

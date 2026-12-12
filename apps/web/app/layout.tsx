@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { AnalyticsConsent } from "./components/analytics/Consent";
 import { HabitToasts } from "./components/habit/HabitToasts";
 import { MiniPlayer } from "./components/player/PlayerBar";
 import { PlayerProvider } from "./components/player/PlayerProvider";
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <MiniPlayer />
           <HabitToasts />
         </PlayerProvider>
+        <AnalyticsConsent />
       </body>
     </html>
   );
