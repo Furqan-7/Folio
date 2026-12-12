@@ -1,12 +1,14 @@
 import { createDb } from "@folio/db";
 import { claude, embedderFromEnv } from "@folio/ai";
-import { QUEUES, redisConnection, type AiJobData, type AudioJobData, type ImportJobData } from "@folio/shared";
+import { HABIT_TICK_MINUTES, QUEUES, redisConnection, type AiJobData, type AudioJobData, type HabitJobData, type ImportJobData } from "@folio/shared";
 import { createStorage } from "@folio/storage";
-import { Worker } from "bullmq";
+import { Queue, Worker } from "bullmq";
 import { runAi } from "./ai/run";
 import { runAudio } from "./audio/run";
 import { elevenLabsTts, openAiTts } from "./audio/tts";
 import { loadEnv } from "./env";
+import { createMailer, expoPusher } from "./habit/deliver";
+import { runHabit } from "./habit/run";
 import { runImport } from "./import";
 import { createFetcher } from "./sources/fetch";
 
@@ -80,8 +82,29 @@ const aiWorker = new Worker<AiJobData>(
 aiWorker.on("ready", () => console.log("[worker] waiting for AI jobs"));
 aiWorker.on("error", (err) => console.error("[worker]", err));
 
+const habitCtx = {
+  db,
+  pusher: expoPusher({ accessToken: env.EXPO_ACCESS_TOKEN }),
+  mailer: createMailer({ smtpUrl: env.SMTP_URL, from: env.MAIL_FROM }),
+  webUrl: env.WEB_URL,
+};
+const habitWorker = new Worker<HabitJobData>(
+  QUEUES.habit,
+  async (job) => {
+    const result = await runHabit(habitCtx, job.data);
+    if (result.sent) console.log(`[habit] ${job.data.kind}: ${result.sent} sent`);
+    return result;
+  },
+  { connection: redisConnection(env.REDIS_URL), concurrency: 1 },
+);
+habitWorker.on("ready", () => console.log("[worker] waiting for habit jobs"));
+habitWorker.on("error", (err) => console.error("[worker]", err));
+// The reminder tick. Upserting keeps exactly one schedule however many workers start.
+const habitQueue = new Queue<HabitJobData>(QUEUES.habit, { connection: redisConnection(env.REDIS_URL) });
+await habitQueue.upsertJobScheduler("habit-tick", { every: HABIT_TICK_MINUTES * 60_000 }, { name: "tick", data: { kind: "tick" }, opts: { removeOnComplete: 100, removeOnFail: 500 } });
+
 const close = async () => {
-  await Promise.all([worker.close(), audioWorker.close(), aiWorker.close()]);
+  await Promise.all([worker.close(), audioWorker.close(), aiWorker.close(), habitWorker.close(), habitQueue.close()]);
   await client.end();
   process.exit(0);
 };

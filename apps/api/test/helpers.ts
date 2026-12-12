@@ -9,6 +9,7 @@ import { loadEnv } from "../src/env";
 import { memoryMailer } from "../src/lib/mailer";
 import type { DictionaryProvider } from "../src/lib/dictionary";
 import type { JobQueue } from "../src/lib/queue";
+import type { HabitJobData } from "@folio/shared";
 
 const BASE = process.env.TEST_DATABASE_URL ?? "postgres://folio:folio@localhost:5432/folio_test";
 
@@ -36,6 +37,7 @@ export async function setup() {
   });
   const mailer = memoryMailer();
   const enqueued: string[] = [];
+  const habitJobs: HabitJobData[] = [];
   const queueState = { down: false };
   const queue: JobQueue = {
     async enqueueImport(d) {
@@ -45,6 +47,9 @@ export async function setup() {
     async enqueueAudio(d) {
       if (queueState.down) throw new Error("connect ECONNREFUSED 127.0.0.1:6379");
       enqueued.push(d.audioJobId);
+    },
+    async enqueueHabit(d) {
+      habitJobs.push(d);
     },
     async enqueueAi(d) {
       if (queueState.down) throw new Error("connect ECONNREFUSED 127.0.0.1:6379");
@@ -101,6 +106,7 @@ export async function setup() {
     db,
     mailer,
     enqueued,
+    habitJobs,
     queueState,
     lookups,
     dictionaryState,

@@ -4,6 +4,8 @@ import { BookRow, EmptyState } from "../../components/books/BookCard";
 import { SectionHeading } from "../../components/site/ui";
 import type { BookCard, Genre, ShelfCard } from "../../lib/library";
 import { apiGet, getMe } from "../../lib/server";
+import type { Pulse } from "../../lib/habit";
+import { HomeHabit } from "../../components/habit/HomeHabit";
 import { SearchBox } from "../search/SearchForm";
 
 export const metadata: Metadata = { title: "Library" };
@@ -18,13 +20,14 @@ interface Collection {
 
 export default async function LibraryPage() {
   const me = await getMe();
-  const [all, popular, collections, genres, cont, recs] = await Promise.all([
+  const [all, popular, collections, genres, cont, recs, pulse] = await Promise.all([
     apiGet<{ total: number }>("/books?limit=1"),
     apiGet<{ books: BookCard[] }>("/books/trending?limit=12"),
     apiGet<{ collections: Collection[] }>("/collections?limit=12"),
     apiGet<{ genres: Genre[] }>("/genres"),
     me ? apiGet<{ books: ShelfCard[] }>("/me/continue") : Promise.resolve({ data: null }),
     me ? apiGet<{ books: BookCard[]; basedOn: string }>("/recommendations?limit=12") : Promise.resolve({ data: null }),
+    me ? apiGet<Pulse>("/me/pulse") : Promise.resolve({ data: null }),
   ]);
   const total = all.data?.total ?? 0;
   const progress = new Map(cont.data?.books.map((b) => [b.id, b.progressPercent]));
@@ -43,6 +46,8 @@ export default async function LibraryPage() {
           <SearchBox />
         </div>
       </div>
+
+      {pulse.data && <HomeHabit pulse={pulse.data} />}
 
       {all.status >= 500 && (
         <div className="mt-12">

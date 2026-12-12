@@ -19,6 +19,7 @@ import { aiRoutes } from "./routes/ai";
 import { authRoutes } from "./routes/auth";
 import { bookRoutes } from "./routes/books";
 import { fileRoutes } from "./routes/files";
+import { habitRoutes } from "./routes/habit";
 import { meRoutes } from "./routes/me";
 
 export interface Deps {
@@ -118,6 +119,7 @@ export async function buildApp(deps: Deps) {
   await app.register(authRoutes, { prefix: "/auth" });
   await app.register(bookRoutes);
   await app.register(meRoutes, { prefix: "/me" });
+  await app.register(habitRoutes, { prefix: "/me" });
   await app.register(adminRoutes, { prefix: "/admin" });
   await app.register(adminAudioRoutes, { prefix: "/admin" });
   await app.register(adminAiRoutes, { prefix: "/admin" });

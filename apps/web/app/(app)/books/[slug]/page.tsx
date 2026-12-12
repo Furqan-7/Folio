@@ -4,9 +4,10 @@ import { notFound } from "next/navigation";
 import { BookRow, Stars } from "../../../components/books/BookCard";
 import { Cover } from "../../../components/books/Cover";
 import { ShelfControl } from "../../../components/books/ShelfControl";
+import { DownloadButton } from "../../../components/offline/DownloadButton";
 import { btn } from "../../../components/site/ui";
 import { duration, pages, SOURCE_NAME, WORDS_PER_MINUTE, type BookCard, type BookDetail, type PublicReview } from "../../../lib/library";
-import { apiGet } from "../../../lib/server";
+import { apiGet, getMe } from "../../../lib/server";
 import { ReviewForm } from "./ReviewForm";
 
 async function load(slug: string) {
@@ -28,9 +29,10 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
   if (status === 404) notFound();
   if (!data) throw new Error("Book failed to load");
   const { book, chapters, me } = data;
-  const [reviews, byAuthor] = await Promise.all([
+  const [reviews, byAuthor, user] = await Promise.all([
     apiGet<{ reviews: PublicReview[] }>(`/books/${encodeURIComponent(slug)}/reviews?limit=20`),
     apiGet<{ books: BookCard[] }>(`/authors/${encodeURIComponent(book.author.slug)}`),
+    me ? getMe() : Promise.resolve(null),
   ]);
   const others = byAuthor.data?.books.filter((b) => b.id !== book.id) ?? [];
   const shelf = me?.shelf ?? null;
@@ -89,6 +91,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
               Listen
             </Link>
             <ShelfControl bookId={book.id} slug={book.slug} shelf={shelf?.shelf ?? null} signedIn={!!me} />
+            {user && <DownloadButton slug={book.slug} plan={user.plan} />}
           </div>
           <p className="mt-3 text-[12px] text-[#666]">
             {book.narratedVoices.length > 0

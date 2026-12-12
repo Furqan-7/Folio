@@ -24,6 +24,8 @@ export interface PlanLimits {
   /** Questions to "Ask the book" and passage explanations per day. null: no limit. */
   askPerDay: number | null;
   downloads: Allowance;
+  /** Books kept for offline reading on one device at a time. null: no limit. */
+  downloadBooks: number | null;
   streaksAndGoals: Allowance;
 }
 
@@ -48,6 +50,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     askTheBook: "limited",
     askPerDay: 10,
     downloads: "limited",
+    downloadBooks: 3,
     streaksAndGoals: "yes",
   },
   premium: {
@@ -61,6 +64,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     askTheBook: "unlimited",
     askPerDay: null,
     downloads: "unlimited",
+    downloadBooks: null,
     streaksAndGoals: "yes",
   },
 };

@@ -27,7 +27,11 @@ const config: NextConfig = {
     return [{ source: "/api/:path*", destination: `${API_URL}/:path*` }];
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Browsers check for a new service worker on every visit; never let a CDN hold an old one.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
+    ];
   },
 };
 

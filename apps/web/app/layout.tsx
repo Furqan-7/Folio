@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { HabitToasts } from "./components/habit/HabitToasts";
 import { MiniPlayer } from "./components/player/PlayerBar";
 import { PlayerProvider } from "./components/player/PlayerProvider";
 import "./globals.css";
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <PlayerProvider>
           {children}
           <MiniPlayer />
+          <HabitToasts />
         </PlayerProvider>
       </body>
     </html>

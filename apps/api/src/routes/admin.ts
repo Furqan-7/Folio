@@ -144,6 +144,8 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     if (book.chapterCount === 0) throw new HttpError(422, "This book has no chapters. Re-run its import.");
     if (book.status === "taken_down") throw new HttpError(422, "This book was taken down. Resolve the report before publishing it again.");
     await db.update(books).set({ status: "published", publishedAt: book.publishedAt ?? new Date() }).where(eq(books.id, id));
+    // First time out: tell readers who asked for new book alerts.
+    if (!book.publishedAt) await queue.enqueueHabit({ kind: "new_book", bookId: id }).catch((err) => req.log.warn({ err }, "Couldn't queue new book alerts"));
     return loadBook(id);
   });
 

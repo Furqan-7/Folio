@@ -356,6 +356,8 @@ export const userBooks = pgTable(
     /** Position inside the chapter: character offset when reading, seconds when listening. */
     lastPosition: real(),
     lastMode: modeEnum().notNull().default("read"),
+    /** When the book was moved to "finished". Goals count books finished in a year by this. */
+    finishedAt: timestamp({ withTimezone: true }),
     updatedAt: updatedAt(),
   },
   (t) => [
@@ -380,8 +382,10 @@ export const readingSessions = pgTable(
     endedAt: timestamp({ withTimezone: true }).notNull(),
     minutes: real().notNull(),
     pages: real().notNull().default(0),
+    /** The reader's calendar date when the session started, in their time zone. The streak counts these. */
+    localDate: date().notNull(),
   },
-  (t) => [index().on(t.userId, t.startedAt)],
+  (t) => [index().on(t.userId, t.startedAt), index().on(t.userId, t.localDate)],
 );
 
 export const streaks = pgTable("streaks", {
@@ -391,8 +395,58 @@ export const streaks = pgTable("streaks", {
   current: integer().notNull().default(0),
   longest: integer().notNull().default(0),
   lastActiveDate: date(),
-  freezesLeft: smallint().notNull().default(0),
+  freezesLeft: smallint().notNull().default(1),
+  /** Days a freeze covered (YYYY-MM-DD), shown on the heatmap. */
+  frozenDates: jsonb().$type<string[]>().notNull().default([]),
 });
+
+export const notificationKindEnum = pgEnum("notification_kind", ["reminder", "streak_risk", "new_book", "badge", "goal", "system"]);
+
+/** A badge a reader has earned. Badge definitions live in @folio/shared. */
+export const userBadges = pgTable(
+  "user_badges",
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    badgeId: text().notNull(),
+    earnedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.badgeId] })],
+);
+
+/** In-app notifications. `dedupeKey` stops the same reminder going out twice. */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: notificationKindEnum().notNull(),
+    title: text().notNull(),
+    body: text().notNull(),
+    url: text(),
+    dedupeKey: text(),
+    readAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.userId, t.createdAt), uniqueIndex("notifications_dedupe_key").on(t.userId, t.dedupeKey)],
+);
+
+/** Expo push tokens for the mobile app, one per installed device. */
+export const pushTokens = pgTable(
+  "push_tokens",
+  {
+    token: text().primaryKey(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    platform: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.userId)],
+);
 
 export const highlights = pgTable(
   "highlights",
@@ -627,3 +681,4 @@ export type AudioJob = typeof audioJobs.$inferSelect;
 export type AiJob = typeof aiJobs.$inferSelect;
 export type Summary = typeof summaries.$inferSelect;
 export type BookInsight = typeof bookInsights.$inferSelect;
+export type Notification = typeof notifications.$inferSelect;

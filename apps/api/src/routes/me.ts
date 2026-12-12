@@ -1,9 +1,12 @@
-import { and, asc, authors, bookmarks, books, chapters, desc, eq, highlights, inArray, sql, userBooks, users } from "@folio/db";
+import { and, asc, authors, awardBadges, bookmarks, books, chapters, desc, eq, highlights, inArray, sql, userBooks, users } from "@folio/db";
 import {
   audioSettingsSchema,
   bookmarkSchema,
+  downloadSettingsSchema,
   highlightSchema,
   highlightUpdateSchema,
+  localDate,
+  notificationSettingsSchema,
   progressSchema,
   readerSettingsSchema,
   SHELVES,
@@ -85,13 +88,19 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
     const { bookId } = bookIdParam.parse(req.params);
     const { shelf } = shelfSchema.parse(req.body);
     await publishedBook(bookId);
-    const extra = shelf === "finished" ? { progressPercent: 100 } : {};
+    // finishedAt is when the book counts towards a yearly goal; leaving "finished" clears it.
+    const extra = shelf === "finished" ? { progressPercent: 100, finishedAt: new Date() } : { finishedAt: null };
     const [row] = await db
       .insert(userBooks)
       .values({ userId: req.user!.id, bookId, shelf, ...extra })
-      .onConflictDoUpdate({ target: [userBooks.userId, userBooks.bookId], set: { shelf, updatedAt: new Date(), ...extra } })
+      .onConflictDoUpdate({
+        target: [userBooks.userId, userBooks.bookId],
+        // Re-marking a finished book as finished keeps the date it was first finished.
+        set: { shelf, updatedAt: new Date(), ...extra, ...(shelf === "finished" ? { finishedAt: sql`coalesce(${userBooks.finishedAt}, now())` } : {}) },
+      })
       .returning();
-    return { shelf: row };
+    const newBadges = shelf === "finished" ? await awardBadges(db, req.user!.id, localDate(new Date(), req.user!.timezone).slice(0, 4), req.user!.timezone) : [];
+    return { shelf: row, newBadges };
   });
 
   app.delete("/books/:bookId", async (req) => {
@@ -184,6 +193,7 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
       .insert(highlights)
       .values({ ...input, userId: req.user!.id })
       .returning();
+    await awardBadges(db, req.user!.id, localDate(new Date(), req.user!.timezone).slice(0, 4), req.user!.timezone);
     return reply.code(201).send({ highlight: row });
   });
 
@@ -242,7 +252,16 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
 
   app.get("/preferences", async (req) => {
     const prefs = req.user!.preferences ?? {};
-    return { reader: readerSettingsSchema.parse(prefs.reader ?? {}), audio: audioSettingsSchema.parse(prefs.audio ?? {}), preferences: prefs };
+    return {
+      reader: readerSettingsSchema.parse(prefs.reader ?? {}),
+      audio: audioSettingsSchema.parse(prefs.audio ?? {}),
+      notifications: notificationSettingsSchema.parse(prefs.notifications ?? {}),
+      downloads: downloadSettingsSchema.parse(prefs.downloads ?? {}),
+      onboarded: prefs.onboarded === true,
+      timezone: req.user!.timezone,
+      dailyGoalMinutes: req.user!.dailyGoalMinutes,
+      preferences: prefs,
+    };
   });
 
   app.put("/preferences/reader", async (req) => {

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { FormAlert } from "../../components/forms/Fields";
-import { Pill, SectionHeading } from "../../components/site/ui";
+import { ButtonLink, Pill, SectionHeading } from "../../components/site/ui";
 import { requireMe } from "../../lib/server";
 import { ResendLink } from "../../(auth)/verify-email/VerifyEmail";
 import { SignOutButton } from "../SignOut";
@@ -58,6 +58,18 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </div>
         ))}
       </dl>
+
+      <div className="mt-8 flex flex-wrap gap-3">
+        <ButtonLink href="/me/profile" variant="secondary">
+          Your progress
+        </ButtonLink>
+        <ButtonLink href="/settings" variant="secondary">
+          Settings
+        </ButtonLink>
+        <ButtonLink href="/me/notifications" variant="secondary">
+          Notifications
+        </ButtonLink>
+      </div>
 
       <section className="mt-14">
         <h2 className="text-[15.5px] font-medium tracking-[-0.01em] text-white">Devices</h2>

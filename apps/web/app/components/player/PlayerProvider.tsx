@@ -2,6 +2,7 @@
 
 import { AUTO_VOICE, DEVICE_VOICE, SKIP_SECONDS, type AudioSettings, type SentenceTiming } from "@folio/shared";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useReadingSession } from "../../lib/sessions";
 import { api } from "../../lib/client";
 import { WORDS_PER_MINUTE } from "../../lib/library";
 import { chapterSentences, sentenceAt } from "./text";
@@ -165,6 +166,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       document.removeEventListener("visibilitychange", hide);
     };
   }, [s.playing, saveProgress]);
+
+  // Listening time for the streak and stats, counted while audio actually plays.
+  useReadingSession({ bookId: s.session?.book.id ?? "", mode: "listen", active: !!s.session && s.playing });
 
   // ─── Settings ─────────────────────────────────────────────────────────
   const saveSettings = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

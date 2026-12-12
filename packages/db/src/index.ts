@@ -17,6 +17,7 @@ export function createDb(url = process.env.DATABASE_URL, { max = 10 } = {}) {
   return { db, client };
 }
 export { refreshBookRights } from "./rights";
+export * from "./habit";
 
 /** Applies the SQL migrations in packages/db/migrations. */
 export async function runMigrations(db: Db) {

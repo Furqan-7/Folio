@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BookGrid, EmptyState } from "../../../components/books/BookCard";
+import { DeviceDownloads } from "../../../components/offline/DeviceDownloads";
 import { ButtonLink } from "../../../components/site/ui";
 import { SHELF_LABEL, type Shelf, type ShelfCard } from "../../../lib/library";
 import { apiGet, requireMe } from "../../../lib/server";
@@ -27,7 +28,10 @@ export default async function MyBooksPage({ searchParams }: { searchParams: Prom
         <span className="block text-white">My books.</span>
         <span className="block text-[#a9a9a9]">Four shelves, kept in sync on every device.</span>
       </h1>
-      <nav aria-label="Shelves" className="mt-9 flex gap-1 overflow-x-auto border-b border-[#191919]">
+      <div className="mt-9">
+        <DeviceDownloads />
+      </div>
+      <nav aria-label="Shelves" className=" flex gap-1 overflow-x-auto border-b border-[#191919]">
         {TABS.map((t) => (
           <Link
             key={t}

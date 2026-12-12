@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PlayerBar } from "../../components/player/PlayerBar";
 import { usePlayer } from "../../components/player/PlayerProvider";
+import { useReadingSession } from "../../lib/sessions";
 import { api } from "../../lib/client";
 import { duration, WORDS_PER_MINUTE, type Bookmark, type Highlight, type HighlightColor, type Shelf } from "../../lib/library";
 import { blockAt, blocks, HIGHLIGHT_SWATCH, offsetAtY, offsetOf, rangeFor, singleWord, wrapRange } from "./highlights";
@@ -144,6 +145,9 @@ export function Reader({
     },
     [book.id, chapter.number],
   );
+
+  // Reading time for the streak and stats. Listening time is counted by the player.
+  useReadingSession({ bookId: book.id, mode: "read", active: !listening, position: () => latest.current.position, segment: chapter.id });
 
   useEffect(() => {
     let lastY = window.scrollY;

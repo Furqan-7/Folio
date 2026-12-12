@@ -30,6 +30,12 @@ const schema = z.object({
   AI_MODEL: z.string().default("claude-opus-5-5"),
   VOYAGE_API_KEY: z.string().optional().transform((v) => v || undefined),
   EMBEDDINGS_PROVIDER: z.enum(["voyage", "openai", ""]).optional().transform((v) => v || undefined),
+  // Reminders and alerts.
+  WEB_URL: z.url().default("http://localhost:3000"),
+  SMTP_URL: z.string().default(""),
+  MAIL_FROM: z.string().default("Folio <hello@example.com>"),
+  /** Optional: only needed if push security is turned on for the Expo project. */
+  EXPO_ACCESS_TOKEN: z.string().optional().transform((v) => v || undefined),
   OPEN_LIBRARY_LOOKUP: z
     .enum(["true", "false", "1", "0", ""])
     .default("true")

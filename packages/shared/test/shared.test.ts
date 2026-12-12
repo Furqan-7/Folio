@@ -127,3 +127,55 @@ describe("sentences for read-aloud", () => {
     expect(chunks.flatMap((c) => c.sentences)).toHaveLength(parts.length);
   });
 });
+
+import { addDays, emptyStreak, localDate, localTime, recordActiveDay, viewStreak, type StreakState } from "../src/habit";
+
+describe("streak", () => {
+  const run = (days: string[], s: StreakState = emptyStreak()) => days.reduce(recordActiveDay, s);
+
+  it("counts days in a row and ignores repeats on the same day", () => {
+    const s = run(["2027-01-01", "2027-01-01", "2027-01-02", "2027-01-03"]);
+    expect(s.current).toBe(3);
+    expect(s.longest).toBe(3);
+  });
+
+  it("spends a freeze on one missed day and keeps the streak", () => {
+    const s = run(["2027-01-01", "2027-01-02", "2027-01-04"]);
+    expect(s.current).toBe(3);
+    expect(s.freezesLeft).toBe(0);
+    expect(s.frozenDates).toEqual(["2027-01-03"]);
+  });
+
+  it("starts again when there aren't enough freezes", () => {
+    const s = run(["2027-01-01", "2027-01-02", "2027-01-05"]);
+    expect(s.current).toBe(1);
+    expect(s.longest).toBe(2);
+    expect(s.freezesLeft).toBe(1);
+  });
+
+  it("earns a freeze every 7 days, up to 2", () => {
+    const days = Array.from({ length: 21 }, (_, i) => addDays("2027-01-01", i));
+    expect(run(days.slice(0, 7)).freezesLeft).toBe(2);
+    expect(run(days).freezesLeft).toBe(2);
+  });
+
+  it("ignores a late heartbeat for an older day", () => {
+    const s = run(["2027-01-05"]);
+    expect(recordActiveDay(s, "2027-01-03")).toBe(s);
+  });
+
+  it("shows a streak at risk, frozen, or gone", () => {
+    const s = run(["2027-01-01", "2027-01-02"]);
+    expect(viewStreak(s, "2027-01-02")).toMatchObject({ current: 2, doneToday: true, atRisk: false });
+    expect(viewStreak(s, "2027-01-03")).toMatchObject({ current: 2, atRisk: true, freezesNeeded: 0 });
+    expect(viewStreak(s, "2027-01-04")).toMatchObject({ current: 2, atRisk: true, freezesNeeded: 1 });
+    expect(viewStreak(s, "2027-01-05")).toMatchObject({ current: 0, atRisk: false });
+  });
+
+  it("uses the reader's time zone for the date and time", () => {
+    const at = new Date("2027-01-01T20:00:00Z");
+    expect(localDate(at, "Asia/Kolkata")).toBe("2027-01-02");
+    expect(localDate(at, "America/New_York")).toBe("2027-01-01");
+    expect(localTime(at, "Asia/Kolkata")).toEqual({ hour: 1, minute: 30 });
+  });
+});

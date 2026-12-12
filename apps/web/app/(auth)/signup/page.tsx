@@ -8,7 +8,8 @@ import { SignUpForm } from "./SignUpForm";
 export const metadata: Metadata = { title: "Sign up" };
 
 export default async function SignUpPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const next = safeNext((await searchParams).next);
+  // New accounts go to onboarding unless they were on their way somewhere.
+  const next = safeNext((await searchParams).next, "/welcome");
   if (await getMe()) redirect(next);
   return (
     <>

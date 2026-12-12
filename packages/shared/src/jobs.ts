@@ -3,6 +3,7 @@ export const QUEUES = {
   import: "import",
   audio: "audio",
   ai: "ai",
+  habit: "habit",
 } as const;
 
 export interface ImportJobData {
@@ -33,3 +34,12 @@ export interface AiJobData {
   /** Row id in ai_jobs. */
   aiJobId: string;
 }
+
+/**
+ * Habit queue: "tick" runs every few minutes and sends the reminders that are due; "new_book" tells
+ * readers who asked about a book that was just published.
+ */
+export type HabitJobData = { kind: "tick" } | { kind: "new_book"; bookId: string };
+
+/** How often the reminder tick runs. Reminders go out within this many minutes of the chosen time. */
+export const HABIT_TICK_MINUTES = 5;

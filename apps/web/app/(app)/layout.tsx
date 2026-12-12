@@ -3,6 +3,7 @@ import { Mark, Wordmark } from "../components/site/brand/Marks";
 import { btn } from "../components/site/ui";
 import { getMe } from "../lib/server";
 import { AppNav } from "./AppNav";
+import { HeaderHabit } from "../components/habit/HeaderHabit";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const me = await getMe();
@@ -24,6 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 <path d="m10.6 10.6 3.4 3.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
               </svg>
             </Link>
+            {me && <HeaderHabit />}
             {me?.role === "admin" && (
               <Link href="/admin" className={`${btn.text} hidden sm:block`}>
                 Admin
