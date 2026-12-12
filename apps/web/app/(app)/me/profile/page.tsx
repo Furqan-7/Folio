@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FREEZE_EVERY_DAYS, MAX_FREEZES, STREAK_DAY_MINUTES } from "@folio/shared";
 import { StreakMark } from "../../../components/habit/HeaderHabit";
-import { SectionHeading } from "../../../components/site/ui";
+import { btn, SectionHeading } from "../../../components/site/ui";
 import { hoursAndMinutes, type HabitStats } from "../../../lib/habit";
 import { apiGet, requireMe } from "../../../lib/server";
 import { GoalCard } from "./GoalCard";
@@ -29,7 +29,19 @@ export default async function ProfilePage() {
 
   return (
     <div>
-      <SectionHeading as="h1" title="Your progress," sub={`${me.name.split(" ")[0]}.`} />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <SectionHeading as="h1" title="Your progress," sub={`${me.name.split(" ")[0]}.`} />
+        <div className="flex flex-wrap gap-2">
+          <Link href="/me/wrapped" className={btn.secondary}>
+            Your year in books
+          </Link>
+          {me.username && (
+            <Link href={`/u/${me.username}`} className={btn.text}>
+              Public profile
+            </Link>
+          )}
+        </div>
+      </div>
 
       <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile

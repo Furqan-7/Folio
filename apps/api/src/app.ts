@@ -13,6 +13,7 @@ import type { Mailer } from "./lib/mailer";
 import type { JobQueue } from "./lib/queue";
 import type { Billing } from "./lib/billing";
 import { billingRoutes } from "./routes/billing";
+import { wrappedRoutes } from "./routes/wrapped";
 import { adminRoutes } from "./routes/admin";
 import type { Embedder, Llm } from "@folio/ai";
 import { adminAiRoutes } from "./routes/admin-ai";
@@ -133,6 +134,7 @@ export async function buildApp(deps: Deps) {
   await app.register(clubRoutes);
   await app.register(challengeRoutes);
   await app.register(billingRoutes);
+  await app.register(wrappedRoutes);
   await app.register(adminRoutes, { prefix: "/admin" });
   await app.register(adminAudioRoutes, { prefix: "/admin" });
   await app.register(adminAiRoutes, { prefix: "/admin" });

@@ -35,9 +35,10 @@ Built so far, following the spec's build order:
 | | Book clubs | Open or invite-only clubs around a book, members' progress, a discussion where posts about a chapter stay hidden from members who haven't reached it, invite links, owner moderation |
 | | Challenges | Minutes or books between two dates, with friends (invite link) or a club, standings from the same reading time as streaks |
 | | Premium billing | Pricing page with prices read from Stripe and Razorpay, checkout on the provider's page, billing page (plan, renewal, cancel, keep, change card, payment history and invoices), signed and de-duplicated webhooks, plan follows the subscription, failed-payment email and notice |
-| | Sharing | Highlights as image cards (1080 × 1920 story, 1200 × 675 post), drawn on the device; share sheet where the browser has one, else download |
+| | Wrapped | Your year in books at `/me/wrapped`, counted in your own time zone: total time (reading and listening), days, pages, longest streak, biggest day, minutes by month with a table view, best weekday and time of day, top books, genres and authors, books finished, a line you saved, badges and goal; shareable as an image card. Private to you |
+| | Sharing | Highlights and Wrapped as image cards (1080 × 1920 story, 1200 × 675 post), drawn on the device; share sheet where the browser has one, else download |
 
-Not built yet: Wrapped, submissions and the public info pages (rest of phase 6). Social features are web only for now; the mobile app has none of them yet. The mobile app has not been released to the
+Not built yet: submissions and the public info pages (rest of phase 6). Social features are web only for now; the mobile app has none of them yet. The mobile app has not been released to the
 App Store or Google Play: that needs your Apple and Google developer accounts (see "Mobile app").
 
 ## Layout
