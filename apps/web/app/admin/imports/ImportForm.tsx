@@ -6,58 +6,92 @@ import { useEffect, useState, type FormEvent } from "react";
 import { btn } from "../../components/site/ui";
 import { Field, FormAlert } from "../../components/forms/Fields";
 import { api } from "../../lib/client";
+import { PdfUpload } from "./PdfUpload";
 
-type Source = "standard_ebooks" | "gutenberg";
+type Source = "standard_ebooks" | "gutenberg" | "pdf";
 
 export function ImportForm() {
   const router = useRouter();
   const [source, setSource] = useState<Source>("standard_ebooks");
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string; bookId?: string } | null>(null);
+  const [msg, setMsg] = useState<{
+    tone: "ok" | "error";
+    text: string;
+    bookId?: string;
+  } | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const input = source === "gutenberg" ? { source, id: f.get("id") } : { source, url: f.get("url") };
+    if (source === "pdf") return;
+    const input =
+      source === "gutenberg"
+        ? { source, id: f.get("id") }
+        : { source, url: f.get("url") };
     const parsed = importRequestSchema.safeParse(input);
     if (!parsed.success) return setFields(fieldErrors(parsed.error));
     setBusy(true);
     setFields({});
     setMsg(null);
-    const res = await api<{ import: { id: string } }>("/admin/imports", { body: parsed.data });
+    const res = await api<{ import: { id: string } }>("/admin/imports", {
+      body: parsed.data,
+    });
     setBusy(false);
-    if (!res.ok) return setMsg({ tone: "error", text: res.error, bookId: res.fields.bookId });
+    if (!res.ok)
+      return setMsg({
+        tone: "error",
+        text: res.error,
+        bookId: res.fields.bookId,
+      });
     setMsg({ tone: "ok", text: "Queued. The worker picks it up in a moment." });
     (e.target as HTMLFormElement).reset();
     router.refresh();
   }
 
-  return (
-    <form onSubmit={onSubmit} noValidate className="max-w-[640px] rounded-[10px] border border-[#232323] bg-[#141414] p-5">
-      <div className="mb-5 flex gap-1.5" role="radiogroup" aria-label="Source">
-        {(
-          [
-            ["standard_ebooks", "Standard Ebooks"],
-            ["gutenberg", "Project Gutenberg"],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={source === value}
-            onClick={() => {
-              setSource(value);
-              setFields({});
-              setMsg(null);
-            }}
-            className={`rounded-full border px-3 py-1 text-[12px] transition-colors ${source === value ? "border-[#e8e8e8] text-white" : "border-[#2b2b2b] text-[#8a8a8a] hover:text-white"}`}
-          >
-            {label}
-          </button>
-        ))}
+  const tabs = (
+    <div className="mb-5 flex gap-1.5" role="radiogroup" aria-label="Source">
+      {(
+        [
+          ["standard_ebooks", "Standard Ebooks"],
+          ["gutenberg", "Project Gutenberg"],
+          ["pdf", "PDF files"],
+        ] as const
+      ).map(([value, label]) => (
+        <button
+          key={value}
+          type="button"
+          role="radio"
+          aria-checked={source === value}
+          onClick={() => {
+            setSource(value);
+            setFields({});
+            setMsg(null);
+          }}
+          className={`rounded-full border px-3 py-1 text-[12px] transition-colors ${source === value ? "border-[#e8e8e8] text-white" : "border-[#2b2b2b] text-[#8a8a8a] hover:text-white"}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (source === "pdf") {
+    return (
+      <div>
+        {tabs}
+        <PdfUpload />
       </div>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      className="max-w-[640px] rounded-[10px] border border-[#232323] bg-[#141414] p-5"
+    >
+      {tabs}
       {source === "standard_ebooks" ? (
         <Field
           key="url"
@@ -88,7 +122,10 @@ export function ImportForm() {
             <FormAlert tone={msg.tone}>
               {msg.text}{" "}
               {msg.bookId && (
-                <Link href={`/admin/books/${msg.bookId}`} className="underline underline-offset-[3px]">
+                <Link
+                  href={`/admin/books/${msg.bookId}`}
+                  className="underline underline-offset-[3px]"
+                >
                   Open it
                 </Link>
               )}
@@ -100,13 +137,21 @@ export function ImportForm() {
   );
 }
 
-export function RetryButton({ id, path = `/admin/imports/${id}/retry` }: { id: string; path?: string }) {
+export function RetryButton({
+  id,
+  path = `/admin/imports/${id}/retry`,
+}: {
+  id: string;
+  path?: string;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
     <span className="inline-flex items-center gap-2">
-      {error && <span className="font-mono text-[11px] text-[#d58a8a]">{error}</span>}
+      {error && (
+        <span className="font-mono text-[11px] text-[#d58a8a]">{error}</span>
+      )}
       <button
         type="button"
         disabled={busy}

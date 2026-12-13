@@ -31,6 +31,7 @@ import { habitRoutes } from "./routes/habit";
 import { meRoutes } from "./routes/me";
 import { siteRoutes } from "./routes/site";
 import { adminAnalyticsRoutes } from "./routes/admin-analytics";
+import { adminPdfRoutes } from "./routes/admin-pdf";
 
 export interface Deps {
   env: Env;
@@ -148,6 +149,7 @@ export async function buildApp(deps: Deps) {
   await app.register(adminAudioRoutes, { prefix: "/admin" });
   await app.register(adminAiRoutes, { prefix: "/admin" });
   await app.register(adminAnalyticsRoutes, { prefix: "/admin" });
+  await app.register(adminPdfRoutes, { prefix: "/admin" });
   await app.register(aiRoutes);
   if (deps.storage.driver === "local") await app.register(fileRoutes, { prefix: "/files" });
 

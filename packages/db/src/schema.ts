@@ -18,7 +18,7 @@ import {
   uuid,
   vector,
 } from "drizzle-orm/pg-core";
-import type { AiJobKind, InsightKind, RightsCheck, SubmissionChecks } from "@folio/shared";
+import type { AiJobKind, InsightKind, PdfImportDetails, PdfImportReport, RightsCheck, SubmissionChecks } from "@folio/shared";
 
 /*
  * The 14 core tables from the spec, the two submission tables, and the tables auth and the import
@@ -45,6 +45,7 @@ export const bookSourceEnum = pgEnum("book_source", [
   "open_license",
   "author",
   "submission",
+  "pdf",
 ]);
 export const bookStatusEnum = pgEnum("book_status", ["draft", "published", "unpublished", "taken_down"]);
 export const summaryLengthEnum = pgEnum("summary_length", ["short", "long", "chapter"]);
@@ -684,9 +685,14 @@ export const importJobs = pgTable(
   {
     id: uuid().primaryKey().defaultRandom(),
     source: bookSourceEnum().notNull(),
-    /** The URL or id the admin gave. */
+    /** The URL or id the admin gave; for a PDF, the uploaded file's name. */
     sourceRef: text().notNull(),
     status: importStatusEnum().notNull().default("queued"),
+    /** PDF imports: the uploaded file in private storage, its SHA-256, what the admin said about it, and what the conversion found. */
+    fileKey: text(),
+    fileHash: text(),
+    details: jsonb().$type<PdfImportDetails>(),
+    report: jsonb().$type<PdfImportReport>(),
     bookId: uuid().references(() => books.id, { onDelete: "set null" }),
     error: text(),
     log: jsonb().$type<ImportLogEntry[]>().notNull().default([]),
@@ -694,7 +700,7 @@ export const importJobs = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index().on(t.createdAt)],
+  (t) => [index().on(t.createdAt), index().on(t.fileHash)],
 );
 
 // ─── Social ─────────────────────────────────────────────────────────────────

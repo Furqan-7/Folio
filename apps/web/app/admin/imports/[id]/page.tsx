@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { btn } from "../../../components/site/ui";
 import { apiGet } from "../../../lib/server";
 import type { ImportJob } from "../../types";
 import { PageHead, Panel, SOURCE_LABEL, StatusPill, when } from "../../ui";
@@ -35,6 +36,11 @@ export default async function ImportLog({ params }: { params: Promise<{ id: stri
             {job.bookId && (
               <Link href={`/admin/books/${job.bookId}`} className="flex h-[36px] items-center rounded-[7px] border border-[#2b2b2b] bg-[#1d1d1d] px-[14px] text-[11.5px] font-semibold text-[#ededed] hover:bg-[#252525]">
                 Open book
+              </Link>
+            )}
+            {job.bookId && job.source === "pdf" && (
+              <Link href={`/admin/books/${job.bookId}/chapters`} className={btn.primary}>
+                Check the conversion
               </Link>
             )}
           </>

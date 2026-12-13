@@ -46,7 +46,8 @@ export interface ReadBook {
 export async function readSubmissionFile(type: "epub" | "pdf", data: Buffer): Promise<ReadBook> {
   if (type === "pdf") {
     const p = await parsePdf(data);
-    return { chapters: p.chapters, words: p.chapters.reduce((n, c) => n + c.wordCount, 0), pages: p.pages, emptyPages: p.emptyPages, warnings: p.warnings };
+    const warnings = p.unreadable ? [...p.warnings, `${p.unreadable.toLocaleString("en")} characters in the PDF had no letter behind them and are missing from the text.`] : p.warnings;
+    return { chapters: p.chapters, words: p.chapters.reduce((n, c) => n + c.wordCount, 0), pages: p.pages, emptyPages: p.emptyPages, warnings };
   }
   const e = await parseEpub(data);
   return { chapters: e.chapters, words: e.chapters.reduce((n, c) => n + c.wordCount, 0), cover: e.cover, description: e.description, warnings: e.warnings };

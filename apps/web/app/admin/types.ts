@@ -80,7 +80,7 @@ export interface Genre {
 
 export interface ImportRow {
   id: string;
-  source: "standard_ebooks" | "gutenberg";
+  source: "standard_ebooks" | "gutenberg" | "pdf";
   sourceRef: string;
   status: ImportStatus;
   error: string | null;

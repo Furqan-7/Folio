@@ -1,5 +1,7 @@
 import { authors, books, chapters, createDb, eq, importJobs, runMigrations } from "@folio/db";
 import { createStorage } from "@folio/storage";
+import type { PdfImportDetails } from "@folio/shared";
+import { createHash } from "node:crypto";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -7,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runImport, type ImportContext } from "../src/import";
 import { FetchError, type Fetcher } from "../src/sources/fetch";
 import { gutenbergEpub, gutenbergRdf, standardEbooksEpub } from "./fixtures";
+import { makePdf } from "./pdf-fixture";
 
 const BASE = process.env.TEST_DATABASE_URL ?? "postgres://folio:folio@localhost:5432/folio_worker_test";
 let ctx: ImportContext;
@@ -151,5 +154,76 @@ describe("Standard Ebooks import", () => {
     expect(out.status).toBe("failed");
     expect(out.error).toContain("Already in the library");
     expect(downloads).toBe(0);
+  });
+});
+
+describe("PDF import", () => {
+  /** Real-looking sentences, laid out as PDF lines. */
+  const text = (n: number, word = "lantern") =>
+    Array.from({ length: n }, (_, i) => `The ${word} keeper walked the long road home on evening ${i + 1}, and the hills were quiet.`);
+  const pdf = (seed = "lantern") =>
+    makePdf([["CHAPTER I", ...text(40, seed)], ["7", ...text(30, seed)], ["CHAPTER II", ...text(40, `${seed}s`)]], { title: "ignored" });
+
+  async function pdfJob(data: Buffer, details: Partial<PdfImportDetails> = {}) {
+    const hash = createHash("sha256").update(data).digest("hex");
+    const fileKey = `imports/pdf/${hash.slice(0, 32)}.pdf`;
+    await ctx.storage.putPrivate(fileKey, data, "application/pdf");
+    const [job] = await ctx.db
+      .insert(importJobs)
+      .values({
+        source: "pdf",
+        sourceRef: "the-lantern-keeper.pdf",
+        fileKey,
+        fileHash: hash,
+        details: { title: "The Lantern Keeper", author: "Edith Hollow", language: "en", publicationYear: 1902, authorDeathYear: 1931, translatorName: null, translatorDeathYear: null, description: null, ...details },
+      })
+      .returning();
+    return job!;
+  }
+
+  it("converts once into a draft with chapters, keeps the PDF private, and checks rights from the admin's dates", async () => {
+    const job = await pdfJob(pdf());
+    const out = await runImport(ctx, job.id);
+    expect(out.status).toBe("done");
+    const book = await ctx.db.query.books.findFirst({ where: eq(books.id, out.bookId!) });
+    expect(book).toMatchObject({ title: "The Lantern Keeper", source: "pdf", sourceId: job.fileHash, status: "draft", chapterCount: 2, publicationYear: 1902, coverUrl: null });
+    expect(book!.originalFileKey).toBe(job.fileKey);
+    expect(book!.rightsCheck?.publishable).toBe(true);
+    const author = await ctx.db.query.authors.findFirst({ where: eq(authors.id, book!.authorId) });
+    expect(author).toMatchObject({ name: "Edith Hollow", deathYear: 1931, deathYearSource: "admin" });
+
+    const rows = await ctx.db.select().from(chapters).where(eq(chapters.bookId, book!.id));
+    expect(rows.map((r) => r.title).sort()).toEqual(["CHAPTER I", "CHAPTER II"]);
+    const first = rows.find((r) => r.number === 1)!;
+    const html = await readFile(path.join(storageDir, "public", first.textUrl.replace("http://cdn.test/", "")), "utf8");
+    expect(html).toContain("<p>The lantern keeper walked");
+    expect(html).not.toMatch(/<p>7<\/p>/);
+
+    const done = await ctx.db.query.importJobs.findFirst({ where: eq(importJobs.id, job.id) });
+    expect(done!.report).toMatchObject({ pages: 3, emptyPages: 0, chapters: 2, headingsFound: true, shortChapters: 0 });
+    expect(done!.log.map((l) => l.message).join("\n")).toContain("preview page");
+  });
+
+  it("blocks publishing when the dates say the book is still in copyright", async () => {
+    const out = await runImport(ctx, (await pdfJob(pdf("ember"), { title: "Ember", author: "Rowan Vale", publicationYear: 1990, authorDeathYear: 2001 })).id);
+    expect(out.status).toBe("done");
+    const book = await ctx.db.query.books.findFirst({ where: eq(books.id, out.bookId!) });
+    expect(book!.rightsCheck?.publishable).toBe(false);
+  });
+
+  it("refuses scans and keeps the report for the admin", async () => {
+    const job = await pdfJob(makePdf([[], [], [], ["Only a cover line here."]]), { title: "Scanned" });
+    const out = await runImport(ctx, job.id);
+    expect(out.status).toBe("failed");
+    expect(out.error).toMatch(/looks like a scan/);
+    const failed = await ctx.db.query.importJobs.findFirst({ where: eq(importJobs.id, job.id) });
+    expect(failed!.report).toMatchObject({ pages: 4, emptyPages: 3 });
+  });
+
+  it("refuses the same file twice", async () => {
+    const job = await pdfJob(pdf());
+    const out = await runImport(ctx, job.id);
+    expect(out.status).toBe("failed");
+    expect(out.error).toContain("Already in the library");
   });
 });

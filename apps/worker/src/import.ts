@@ -11,7 +11,7 @@ import {
   type ImportJob,
   type ImportLogEntry,
 } from "@folio/db";
-import { readingMinutes, slugify } from "@folio/shared";
+import { DEVANAGARI_LANGUAGES, PDF_IMPORT_LIMITS, readingMinutes, slugify, type PdfImportReport } from "@folio/shared";
 import type { Storage } from "@folio/storage";
 import { randomUUID } from "node:crypto";
 import { EpubError, parseEpub, type ParsedEpub } from "./epub/parse";
@@ -19,6 +19,7 @@ import { FetchError, type Fetcher } from "./sources/fetch";
 import { gutenbergSource, parseGutenbergRdf, type GutenbergAgent } from "./sources/gutenberg";
 import { lookupAuthorYears } from "./sources/open-library";
 import { standardEbooksSource } from "./sources/standard-ebooks";
+import { parsePdf, PdfError } from "./submissions/pdf";
 
 export interface ImportContext {
   db: Db;
@@ -36,16 +37,22 @@ export interface ImportOutcome {
 
 interface SourceResult {
   sourceId: string;
-  sourceUrl: string;
+  sourceUrl: string | null;
   license: string;
   licenseUrl: string | null;
   sourceSaysUsPublicDomain: boolean;
-  epub: Buffer;
+  /** The original file: an EPUB to keep, or (for an uploaded PDF) the key it is already stored under. */
+  original: { epub: Buffer } | { storedAt: string };
   parsed: ParsedEpub;
   authorYears: Partial<GutenbergAgent> | null;
+  /** Where the author's dates came from, for the author record. */
+  authorYearsSource: string;
   translator: GutenbergAgent | null;
+  publicationYear: number | null;
   subjects: string[];
   notes: string[];
+  /** PDF imports: what the conversion found. */
+  report?: PdfImportReport;
 }
 
 /**
@@ -61,7 +68,8 @@ export async function runImport(ctx: ImportContext, importJobId: string, isLastA
   if (job.status === "done") return { status: "done", bookId: job.bookId ?? undefined };
 
   const log: ImportLogEntry[] = [...job.log];
-  const note = (message: string, level: ImportLogEntry["level"] = "info") => log.push({ at: new Date().toISOString(), level, message });
+  // Postgres can't store NUL in JSON; text from a damaged file can carry it into a message.
+  const note = (message: string, level: ImportLogEntry["level"] = "info") => log.push({ at: new Date().toISOString(), level, message: message.replace(/\u0000/g, "") });
   const save = (patch: Partial<ImportJob>) => db.update(importJobs).set({ ...patch, log }).where(eq(importJobs.id, importJobId));
 
   note("Started.");
@@ -86,17 +94,23 @@ export async function runImport(ctx: ImportContext, importJobId: string, isLastA
 
     const authorName = parsed.authors[0] ?? "Anonymous";
     if (parsed.authors.length > 1) note(`Several authors listed (${parsed.authors.join(", ")}); filed under ${authorName}.`, "warn");
-    const author = await findOrCreateAuthor(ctx, authorName, src.authorYears, note);
+    const author = await findOrCreateAuthor(ctx, authorName, src.authorYears, src.authorYearsSource, note);
 
     // Storage keys carry the job id, so a re-import never overwrites files a CDN has cached.
     const bookId = randomUUID();
     const run = importJobId.slice(0, 8);
-    await ctx.storage.putPrivate(`originals/${job.source}/${src.sourceId.replace(/\//g, "_")}-${run}.epub`, src.epub, "application/epub+zip");
+    let originalFileKey: string;
+    if ("storedAt" in src.original) {
+      originalFileKey = src.original.storedAt;
+    } else {
+      originalFileKey = `originals/${job.source}/${src.sourceId.replace(/\//g, "_")}-${run}.epub`;
+      await ctx.storage.putPrivate(originalFileKey, src.original.epub, "application/epub+zip");
+    }
     let coverUrl: string | null = null;
     if (parsed.cover) {
       coverUrl = await ctx.storage.putPublic(`books/${bookId}/covers/${run}.${parsed.cover.ext}`, parsed.cover.data, parsed.cover.mediaType);
     } else {
-      note("No cover in the EPUB. Upload one in the admin panel.", "warn");
+      note(job.source === "pdf" ? "PDFs carry no cover. Upload one in the admin panel, or the book shows its title in type." : "No cover in the EPUB. Upload one in the admin panel.", "warn");
     }
     const chapterRows: (typeof chapters.$inferInsert)[] = [];
     for (const [i, c] of parsed.chapters.entries()) {
@@ -127,6 +141,7 @@ export async function runImport(ctx: ImportContext, importJobId: string, isLastA
         wordCount: words,
         readingMinutes: readingMinutes(words),
         chapterCount: chapterRows.length,
+        publicationYear: src.publicationYear,
         source: job.source,
         sourceId: src.sourceId,
         sourceUrl: src.sourceUrl,
@@ -134,7 +149,7 @@ export async function runImport(ctx: ImportContext, importJobId: string, isLastA
         licenseUrl: src.licenseUrl,
         sourceSaysUsPublicDomain: src.sourceSaysUsPublicDomain,
         rightsNotes: src.notes.join("\n") || null,
-        originalFileKey: `originals/${job.source}/${src.sourceId.replace(/\//g, "_")}-${run}.epub`,
+        originalFileKey,
         status: "draft",
       });
       await tx.insert(chapters).values(chapterRows);
@@ -148,8 +163,9 @@ export async function runImport(ctx: ImportContext, importJobId: string, isLastA
       check?.publishable ? "Rights check passed: public domain in India and the US. Ready to publish." : `Rights check: ${check?.summary}`,
       check?.publishable ? "info" : "warn",
     );
+    if (job.source === "pdf") note("Converted once; readers get these chapters, never the PDF. Check them on the preview page before publishing.");
     note("Done.");
-    await save({ status: "done", bookId });
+    await save({ status: "done", bookId, ...(src.report ? { report: src.report } : {}) });
     return { status: "done", bookId };
   } catch (err) {
     const retryable = err instanceof FetchError && err.retryable && !isLastAttempt;
@@ -158,15 +174,24 @@ export async function runImport(ctx: ImportContext, importJobId: string, isLastA
         ? err.message
         : `Unexpected error: ${(err as Error).message}`;
     note(retryable ? `${message} Will retry.` : message, "error");
-    await save({ status: retryable ? "queued" : "failed", error: retryable ? null : message });
+    await save({ status: retryable ? "queued" : "failed", error: retryable ? null : message, ...(err instanceof SourceError && err.report ? { report: err.report } : {}) });
     return { status: retryable ? "retry" : "failed", error: message };
   }
 }
 
-class SourceError extends Error {}
+class SourceError extends Error {
+  constructor(
+    message: string,
+    /** For a PDF that was read but can't be used: what the conversion found, shown with the error. */
+    readonly report?: PdfImportReport,
+  ) {
+    super(message);
+  }
+}
 
 /** The source's own id for a job, worked out without downloading anything. null if the ref is invalid. */
 function sourceIdFor(job: ImportJob): string | null {
+  if (job.source === "pdf") return job.fileHash;
   try {
     if (job.source === "standard_ebooks") return standardEbooksSource(job.sourceRef).sourceId;
     if (job.source === "gutenberg") {
@@ -187,10 +212,12 @@ async function fetchSource(ctx: ImportContext, job: ImportJob, note: (m: string,
     const parsed = await parseEpub(epub);
     return {
       ...se,
-      epub,
+      original: { epub },
       parsed,
       authorYears: null,
+      authorYearsSource: "standard_ebooks",
       translator: null,
+      publicationYear: null,
       subjects: parsed.subjects,
       notes: ["Standard Ebooks edition. Their work is dedicated to the public domain (CC0)."],
     };
@@ -219,22 +246,106 @@ async function fetchSource(ctx: ImportContext, job: ImportJob, note: (m: string,
       license: pg.license,
       licenseUrl: pg.licenseUrl,
       sourceSaysUsPublicDomain: true,
-      epub,
+      original: { epub },
       parsed,
       authorYears: record.authors[0] ?? null,
+      authorYearsSource: "gutenberg",
       translator: record.translators[0] ?? null,
+      publicationYear: null,
       subjects: record.subjects,
       notes: ["Project Gutenberg text. Their header, footer, license and name were removed, as their license requires when the name is not kept."],
     };
   }
 
+  if (job.source === "pdf") return pdfSource(ctx, job, note);
+
   throw new SourceError(`Importing from ${job.source} is not supported yet.`);
+}
+
+/**
+ * An uploaded PDF, converted once into chapters. The admin's details stand in for the metadata an
+ * EPUB would carry; the rights check runs on the dates they gave.
+ */
+async function pdfSource(ctx: ImportContext, job: ImportJob, note: (m: string, l?: ImportLogEntry["level"]) => void): Promise<SourceResult> {
+  const d = job.details;
+  if (!job.fileKey || !job.fileHash || !d) throw new SourceError("This import has no PDF attached. Upload the file again.");
+  note(`Converting “${job.sourceRef}”.`);
+  let pdf;
+  try {
+    pdf = await parsePdf(await ctx.storage.getPrivate(job.fileKey));
+  } catch (err) {
+    throw new SourceError(err instanceof PdfError ? err.message : `The PDF couldn't be read: ${(err as Error).message}`);
+  }
+  const words = pdf.chapters.reduce((n, c) => n + c.wordCount, 0);
+  const report: PdfImportReport = {
+    pages: pdf.pages,
+    emptyPages: pdf.emptyPages,
+    chapters: pdf.chapters.length,
+    words,
+    headingsFound: !pdf.warnings.some((w) => w.startsWith("No chapter headings found")),
+    shortChapters: pdf.chapters.filter((c) => c.wordCount < 150).length,
+    unreadable: pdf.unreadable,
+    warnings: pdf.warnings,
+  };
+  note(`${pdf.pages} pages; ${pdf.emptyPages} without text.`);
+  if (pdf.pages && pdf.emptyPages / pdf.pages > PDF_IMPORT_LIMITS.maxEmptyPageShare) {
+    throw new SourceError(
+      `${pdf.emptyPages} of ${pdf.pages} pages have no text, so this looks like a scan (pictures of pages). Folio can't read scans; use a PDF whose text you can select, or an EPUB.`,
+      report,
+    );
+  }
+  if (!pdf.chapters.length || words < 200) throw new SourceError("No readable text found in this PDF.", report);
+  if (DEVANAGARI_LANGUAGES.includes(d.language.slice(0, 2)) && pdf.latin > pdf.devanagari) {
+    throw new SourceError(
+      "This PDF's text isn't in Devanagari letters: it was made with an old Hindi font (such as Kruti Dev) that draws Hindi shapes over English letters, so the words can't be read out of it. Use a Unicode PDF, an EPUB, or the text from Hindi Wikisource.",
+      report,
+    );
+  }
+  if (pdf.unreadable > pdf.characters * PDF_IMPORT_LIMITS.maxUnreadableShare) {
+    throw new SourceError(
+      `${pdf.unreadable.toLocaleString("en")} characters in this PDF have no letter behind them (its fonts don't say which letters they draw), so words would be missing letters. This is common in Hindi PDFs. Use a Unicode PDF, an EPUB, or the text from another source.`,
+      report,
+    );
+  }
+  if (pdf.unreadable) note(`${pdf.unreadable} characters couldn't be read and were left out. Check the text on the preview page.`, "warn");
+  if (report.shortChapters) note(`${report.shortChapters} chapters have under 150 words. Check them on the preview page.`, "warn");
+  return {
+    sourceId: job.fileHash,
+    sourceUrl: null,
+    license: "public-domain",
+    licenseUrl: null,
+    sourceSaysUsPublicDomain: false,
+    original: { storedAt: job.fileKey },
+    parsed: {
+      title: d.title,
+      subtitle: null,
+      authors: [d.author],
+      translators: d.translatorName ? [d.translatorName] : [],
+      language: d.language,
+      description: d.description,
+      subjects: [],
+      cover: null,
+      chapters: pdf.chapters,
+      warnings: pdf.warnings,
+    },
+    authorYears: d.authorDeathYear != null ? { deathYear: d.authorDeathYear, birthYear: null } : null,
+    authorYearsSource: "admin",
+    translator: d.translatorName ? { name: d.translatorName, birthYear: null, deathYear: d.translatorDeathYear } : null,
+    publicationYear: d.publicationYear,
+    subjects: [],
+    notes: [
+      `Uploaded PDF “${job.sourceRef}” (SHA-256 ${job.fileHash.slice(0, 12)}…), converted to text.`,
+      d.publicationYear != null ? `Admin declared: first published ${d.publicationYear}.` : "First publication year not given.",
+    ],
+    report,
+  };
 }
 
 async function findOrCreateAuthor(
   ctx: ImportContext,
   name: string,
   years: Partial<GutenbergAgent> | null,
+  yearsSource: string,
   note: (m: string, l?: ImportLogEntry["level"]) => void,
 ) {
   const slug = slugify(name) || "anonymous";
@@ -243,10 +354,15 @@ async function findOrCreateAuthor(
     [author] = await ctx.db.insert(authors).values({ name, slug }).returning();
     note(`New author: ${name}.`);
   }
-  if (author!.deathYear != null) return author!;
+  if (author!.deathYear != null) {
+    if (years?.deathYear != null && years.deathYear !== author!.deathYear) {
+      note(`${name} is already recorded as dying in ${author!.deathYear}; kept that, not ${years.deathYear}. Edit the author if it's wrong.`, "warn");
+    }
+    return author!;
+  }
 
   let found: { birthYear: number | null; deathYear: number | null; source: string } | null =
-    years?.deathYear != null ? { birthYear: years.birthYear ?? null, deathYear: years.deathYear, source: "gutenberg" } : null;
+    years?.deathYear != null ? { birthYear: years.birthYear ?? null, deathYear: years.deathYear, source: yearsSource } : null;
   if (!found && ctx.openLibraryLookup && name !== "Anonymous") {
     try {
       const ol = await lookupAuthorYears(ctx.fetcher, name);
@@ -259,7 +375,8 @@ async function findOrCreateAuthor(
     note(`Death year of ${name} unknown. Add it in the admin panel; the book can't be published without it.`, "warn");
     return author!;
   }
-  note(`${name}: died ${found.deathYear} (from ${found.source === "gutenberg" ? "the Gutenberg catalog" : "Open Library"}).`);
+  const from = { gutenberg: "the Gutenberg catalog", openlibrary: "Open Library", admin: "the upload form" }[found.source] ?? found.source;
+  note(`${name}: died ${found.deathYear} (from ${from}).`);
   const [updated] = await ctx.db
     .update(authors)
     .set({ birthYear: author!.birthYear ?? found.birthYear, deathYear: found.deathYear, deathYearSource: found.source })
@@ -269,7 +386,15 @@ async function findOrCreateAuthor(
 }
 
 async function uniqueSlug(db: Db, title: string, authorSlug: string): Promise<string> {
-  const base = slugify(title) || "untitled";
+  const fromTitle = slugify(title);
+  // A title with no Latin letters (Hindi, say) gives no slug; use the author and a short id instead.
+  if (!fromTitle) {
+    for (;;) {
+      const c = `${authorSlug || "book"}-${randomUUID().slice(0, 6)}`;
+      if (!(await db.query.books.findFirst({ where: eq(books.slug, c), columns: { id: true } }))) return c;
+    }
+  }
+  const base = fromTitle;
   const candidates = [base, `${base}-${authorSlug}`.slice(0, 90)];
   for (const c of candidates) {
     const taken = await db.query.books.findFirst({ where: eq(books.slug, c), columns: { id: true } });

@@ -17,9 +17,14 @@ export default async function AdminBook({ params }: { params: Promise<{ id: stri
   if (!book.data) return <p className="text-[13.5px] text-[#8a8a8a]">The API didn&apos;t answer. Is it running?</p>;
   return (
     <>
-      <Link href="/admin/books" className="mb-6 inline-block text-[12.5px] text-[#8a8a8a] hover:text-white">
-        ← All books
-      </Link>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <Link href="/admin/books" className="text-[12.5px] text-[#8a8a8a] hover:text-white">
+          ← All books
+        </Link>
+        <Link href={`/admin/books/${id}/chapters`} className="font-mono text-[11.5px] text-[#8a8a8a] hover:text-white">
+          {book.data.book.source === "pdf" ? "Check the PDF conversion →" : "Chapters →"}
+        </Link>
+      </div>
       <BookEditor initial={book.data} genres={genres.data?.genres ?? []} />
     </>
   );

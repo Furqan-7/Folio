@@ -41,18 +41,25 @@ export default async function AdminImports() {
                 <tr key={r.id} className="border-t border-[#1c1c1c] align-top first:border-t-0">
                   <td className={td}>
                     <span className="block text-[12px] text-[#8a8a8a]">{SOURCE_LABEL[r.source]}</span>
-                    <span className="block break-all font-mono text-[11.5px] text-[#d6d6d6]">{r.source === "gutenberg" ? `#${r.sourceRef}` : r.sourceRef.replace("https://standardebooks.org/ebooks/", "")}</span>
+                    <span className="block break-all font-mono text-[11.5px] text-[#d6d6d6]">{r.source === "gutenberg" ? `#${r.sourceRef}` : r.source === "pdf" ? r.sourceRef : r.sourceRef.replace("https://standardebooks.org/ebooks/", "")}</span>
                   </td>
                   <td className={td}>
                     <StatusPill status={r.status} />
                   </td>
                   <td className={`${td} max-w-[360px]`}>
                     {r.bookId ? (
-                      <Link href={`/admin/books/${r.bookId}`} className="text-white underline decoration-[#444] underline-offset-[3px] hover:decoration-[#888]">
-                        {r.bookTitle ?? "Open book"}
-                      </Link>
+                      <>
+                        <Link href={`/admin/books/${r.bookId}`} className="text-white underline decoration-[#444] underline-offset-[3px] hover:decoration-[#888]">
+                          {r.bookTitle ?? "Open book"}
+                        </Link>
+                        {r.source === "pdf" && (
+                          <Link href={`/admin/books/${r.bookId}/chapters`} className="mt-1 block font-mono text-[11px] text-[#8a8a8a] hover:text-white">
+                            Check the conversion →
+                          </Link>
+                        )}
+                      </>
                     ) : r.error ? (
-                      <span title={r.error} className="line-clamp-2 max-w-[360px] break-all text-[12.5px] leading-5 text-[#e3a9a9]">
+                      <span title={r.error} className="line-clamp-2 max-w-[360px] break-words text-[12.5px] leading-5 text-[#e3a9a9]">
                         {r.error}
                       </span>
                     ) : (

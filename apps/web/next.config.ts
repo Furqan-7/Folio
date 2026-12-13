@@ -31,6 +31,9 @@ const config: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // The admin preview shows a book's original PDF beside its chapters, in a frame on this site.
+      // Later rules win, so this relaxes DENY for that one admin-only route.
+      { source: "/api/admin/books/:id/original", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       // Browsers check for a new service worker on every visit; never let a CDN hold an old one.
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
     ];

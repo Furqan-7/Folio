@@ -16,6 +16,7 @@ Built so far, following the spec's build order:
 | | Accounts | Sign up, sign in, Google sign in (web redirect and mobile ID token), sign out, sign out everywhere, verify email, forgot and reset password |
 | | Library rules | India (life + 60) and US (published 96+ years ago) checks on every book, translators included; a book can only be published when it passes |
 | | Import pipeline | Standard Ebooks (by book URL) and Project Gutenberg (by ebook number, from a mirror, never the main site), as drafts with chapters, cover and an import log |
+| | PDF import | Bulk upload of PDFs with each book's dates; each is converted once into chapters (readers never get the PDF), then checked on a preview page beside the original: rename, split, join or remove chapters before publishing |
 | | Admin panel | Overview, books, book editor (metadata, author dates, genres, cover), publish / unpublish / take down, imports with retry and logs |
 | | Legal | Terms, privacy, cookies, refunds, copyright and takedown, submission and community guidelines: plain-language drafts, not yet reviewed by a lawyer |
 | 2 Read | Library | Browse, search with filters and sort, genres, collections, author pages, book pages with reviews and ratings, shelves (want / reading / finished / abandoned), recommendations from the genres you read |
@@ -110,6 +111,33 @@ pnpm admin:grant you@example.com
 Then open http://localhost:3000/admin, go to Imports, and paste a Standard Ebooks book URL (for
 example `https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice`) or a Gutenberg ebook
 number. The book arrives as a draft: check its rights panel, add a cover if needed, and publish.
+
+### Importing PDFs
+
+Imports → **PDF files**: drop in several PDFs, and give each its title, author, language, the year
+it was first published and the year the author died (and the translator, if any). Those dates drive
+the rights check: in 2026 a book can go public in India only if every author and translator died in
+1965 or earlier, and in the US only if it was first published in 1930 or earlier. Leave the death
+year empty to look it up in Open Library.
+
+Each PDF is stored privately and converted once, by the worker, into the same chapter files every
+other book uses, so the reader, highlights, narration and AI features work unchanged. Then open
+**Check the conversion** (from the import, or the book's page): it shows what the conversion found,
+the rights result, and each chapter's text beside the original PDF. Before the book's first
+publication you can rename, split ("start a new chapter here"), join and remove chapters; after it,
+only rename, because readers' highlights and places depend on the chapters. Chapters can't be
+restructured once a draft has narration, summaries or a search index.
+
+What it can't do:
+
+- **Scans** (pictures of pages, no selectable text) are refused; there is no OCR.
+- **Layout** is lost: images, tables, footnotes and columns become plain paragraphs.
+- **Hindi and other Devanagari PDFs** often store text badly. The converter puts the vowel sign ि
+  back in reading order and rejoins split conjuncts, but letters that a PDF's font draws without
+  saying which letter they are can't be recovered: a PDF where more than 1% of characters are like
+  that is refused, as is one made with an old non-Unicode font such as Kruti Dev. EPUBs, Unicode
+  text or Hindi Wikisource work better for those books.
+- The same file can't be imported twice. Limits: 50 MB a file, at most 30% of pages without text.
 
 ### Google sign in
 

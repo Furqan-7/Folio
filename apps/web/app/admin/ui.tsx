@@ -8,6 +8,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   wikisource: "Wikisource",
   open_license: "Open license",
   submission: "Submission",
+  pdf: "PDF",
 };
 
 const STATUS_LOOK: Record<BookStatus | ImportStatus | ReviewStatus, { label: string; cls: string }> = {
