@@ -23,6 +23,7 @@ const FEATURES = [
   "Download books to read and listen with no connection, on Wi-Fi only by default",
   "Your streak, heatmap, goals and badges",
   "A daily reminder and streak alert as push notifications, if you want them",
+  "Friends, public profiles, book clubs, challenges and your year in books",
 ];
 
 async function qr(url: string) {
@@ -92,7 +93,7 @@ export default async function DownloadPage() {
           ))}
         </ul>
         <p className="mt-8 text-[13px] leading-5 text-[#8a8a8a]">
-          Some things are on the web only for now: profiles and following, book clubs, challenges, Wrapped, sending in a book and Premium billing.
+          Some things are on the web only for now: starting a book club or a challenge, sending in a book and Premium billing.
         </p>
       </Band>
 

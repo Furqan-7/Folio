@@ -52,7 +52,9 @@ export default async function AdminImports() {
                         {r.bookTitle ?? "Open book"}
                       </Link>
                     ) : r.error ? (
-                      <span className="break-all text-[12.5px] leading-5 text-[#e3a9a9]">{r.error}</span>
+                      <span title={r.error} className="line-clamp-2 max-w-[360px] break-all text-[12.5px] leading-5 text-[#e3a9a9]">
+                        {r.error}
+                      </span>
                     ) : (
                       <span className="text-[#555]">—</span>
                     )}

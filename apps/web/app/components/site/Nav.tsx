@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Mark, Wordmark } from "./brand/Marks";
+import { NavAccount } from "./NavAccount";
 import { btn } from "./ui";
 
 export const NAV_LINKS = [
@@ -29,12 +30,7 @@ export function Nav() {
           <a href="/#pricing" className={`${btn.text} hidden sm:block`}>
             Pricing
           </a>
-          <Link href="/signin" className={btn.secondary}>
-            Sign in
-          </Link>
-          <Link href="/signup" className={btn.silver}>
-            Sign up
-          </Link>
+          <NavAccount />
         </div>
       </div>
     </header>
