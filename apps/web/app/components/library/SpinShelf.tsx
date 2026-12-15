@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { duration, type BookCard } from "../../lib/library";
-
-const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
+import { SectionHeading, btn } from "../site/ui";
 
 /**
  * Design 3, "Spin the shelf": covers stand round a slowly turning drum. Bring a book to the front
@@ -62,8 +61,8 @@ export function SpinShelf({ books }: { books: BookCard[] }) {
 
   return (
     <section
-      aria-labelledby="spin-shelf"
-      className="relative overflow-hidden rounded-[22px] bg-[linear-gradient(#f7f5f0,#e6e1d6)] sm:rounded-[28px]"
+      aria-label="Spin the shelf"
+      className="relative overflow-hidden rounded-[14px] border border-[#1d1d1d] bg-[#0f0f0f] bg-[radial-gradient(70%_60%_at_50%_45%,rgba(255,255,255,0.045),rgba(255,255,255,0))]"
       onMouseEnter={() => (paused.current = true)}
       onMouseLeave={() => (paused.current = false)}
       onFocus={() => (paused.current = true)}
@@ -71,14 +70,10 @@ export function SpinShelf({ books }: { books: BookCard[] }) {
     >
       <div className="relative z-10 flex flex-col gap-3 px-6 pt-8 sm:flex-row sm:items-end sm:justify-between sm:px-10 sm:pt-11">
         <div>
-          <p className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#8a8478]">Shelf 03 · round and round</p>
-          <h2 id="spin-shelf" className="mt-3 text-[38px] leading-none tracking-[-0.05em] text-[#151410] sm:text-[56px]">
-            Can&apos;t choose?
-            <br />
-            <span className="text-[#9b958a]">Spin the shelf.</span>
-          </h2>
+          <p className="mb-5 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#666]">Shelf 03 · round and round</p>
+          <SectionHeading title="Can't choose?" sub="Spin the shelf." />
         </div>
-        <p className="max-w-[300px] text-[13.5px] leading-5 text-[#6b665c]">
+        <p className="max-w-[300px] text-[14.5px] leading-5 tracking-[-0.01em] text-[#bcbcbc]">
           Turn it with the arrows, click a book to bring it round, or press Spin and read whatever stops in front of you.
         </p>
       </div>
@@ -86,8 +81,7 @@ export function SpinShelf({ books }: { books: BookCard[] }) {
       {/* The front book's title, written large on the wall behind the drum. */}
       <p
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-[46%] -translate-y-1/2 overflow-hidden whitespace-nowrap text-center text-[88px] leading-none tracking-[-0.04em] text-transparent [-webkit-text-stroke:1px_rgba(21,20,16,0.13)] sm:text-[170px]"
-        style={{ fontFamily: SERIF }}
+        className="pointer-events-none absolute inset-x-0 top-[46%] -translate-y-1/2 overflow-hidden whitespace-nowrap text-center text-[88px] font-medium leading-none tracking-[-0.05em] text-transparent [-webkit-text-stroke:1px_rgba(255,255,255,0.09)] sm:text-[170px]"
       >
         {current.title}
       </p>
@@ -112,7 +106,7 @@ export function SpinShelf({ books }: { books: BookCard[] }) {
               opacity: Math.max(0, 0.25 + facing * 0.75),
             } as const;
             const cover = (
-              <span className="relative block aspect-[2/3] overflow-hidden rounded-[3px] bg-[#d6d0c4] shadow-[0_24px_30px_-20px_rgba(30,25,15,0.6)]">
+              <span className="relative block aspect-[2/3] overflow-hidden rounded-[3px] border border-[#232323] bg-[#141414] shadow-[0_24px_30px_-18px_rgba(0,0,0,0.95)]">
                 {/* eslint-disable-next-line @next/next/no-img-element -- covers come from our CDN at their own size */}
                 <img src={b.coverUrl ?? ""} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
                 <span aria-hidden className="absolute inset-y-0 left-0 w-[7%] bg-[linear-gradient(90deg,rgba(0,0,0,0.35),rgba(255,255,255,0.15),rgba(0,0,0,0))]" />
@@ -137,15 +131,15 @@ export function SpinShelf({ books }: { books: BookCard[] }) {
             );
           })}
         </div>
-        <div aria-hidden className="pointer-events-none absolute inset-x-[12%] bottom-[12px] h-[36px] rounded-[50%] bg-[radial-gradient(closest-side,rgba(40,30,15,0.18),rgba(40,30,15,0))] sm:bottom-[22px]" />
+        <div aria-hidden className="pointer-events-none absolute inset-x-[12%] bottom-[12px] h-[36px] rounded-[50%] bg-[radial-gradient(closest-side,rgba(255,255,255,0.06),rgba(255,255,255,0))] sm:bottom-[22px]" />
       </div>
 
-      <div className="relative flex flex-col gap-5 border-t border-[#d8d2c5] px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-10" aria-live="polite">
+      <div className="relative flex flex-col gap-5 border-t border-[#191919] px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-10" aria-live="polite">
         <div className="min-w-0">
-          <Link href={`/books/${current.slug}`} className="block truncate text-[20px] tracking-[-0.02em] text-[#151410] hover:underline" style={{ fontFamily: SERIF }}>
+          <Link href={`/books/${current.slug}`} className="block truncate text-[19px] font-medium tracking-[-0.035em] text-white hover:underline">
             {current.title}
           </Link>
-          <p className="mt-0.5 truncate text-[13px] text-[#6b665c]">
+          <p className="mt-0.5 truncate text-[13px] text-[#8a8a8a]">
             {current.author} · {duration(current.readingMinutes)}
           </p>
         </div>
@@ -156,7 +150,7 @@ export function SpinShelf({ books }: { books: BookCard[] }) {
             type="button"
             onClick={spin}
             disabled={moving !== null}
-            className="ml-1 flex h-[40px] items-center gap-2 rounded-full bg-[#151410] px-5 text-[13px] font-medium text-[#f7f5f0] transition-opacity hover:opacity-90 disabled:opacity-60"
+            className={`${btn.primary} ml-1 gap-2 rounded-full px-5`}
           >
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden>
               <path d="M13.5 8A5.5 5.5 0 1 1 11.8 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -176,9 +170,9 @@ function Round({ label, onClick, flip = false }: { label: string; onClick: () =>
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="flex size-[40px] items-center justify-center rounded-full border border-[#cfc8ba] bg-[#fbfaf7] text-[#151410] transition-colors hover:bg-[#151410] hover:text-[#f7f5f0]"
+      className={`${btn.secondary} size-[36px] rounded-full px-0`}
     >
-      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden style={{ transform: flip ? "scaleX(-1)" : undefined }}>
+      <svg viewBox="0 0 14 14" fill="none" aria-hidden className="size-[15px] shrink-0" style={{ transform: flip ? "scaleX(-1)" : undefined }}>
         <path d="M5 2.5 9.5 7 5 11.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </button>
