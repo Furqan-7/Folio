@@ -18,7 +18,7 @@ import { EpubError, parseEpub, type ParsedEpub } from "./epub/parse";
 import { FetchError, type Fetcher } from "./sources/fetch";
 import { gutenbergSource, parseGutenbergRdf, type GutenbergAgent } from "./sources/gutenberg";
 import { lookupAuthorYears } from "./sources/open-library";
-import { standardEbooksSource } from "./sources/standard-ebooks";
+import { downloadStandardEbooksEpub, standardEbooksSource } from "./sources/standard-ebooks";
 import { parsePdf, PdfError } from "./submissions/pdf";
 
 export interface ImportContext {
@@ -208,7 +208,7 @@ async function fetchSource(ctx: ImportContext, job: ImportJob, note: (m: string,
   if (job.source === "standard_ebooks") {
     const se = standardEbooksSource(job.sourceRef);
     note(`Downloading ${se.epubUrl}`);
-    const epub = await ctx.fetcher(se.epubUrl, { accept: "application/epub+zip" });
+    const epub = await downloadStandardEbooksEpub(ctx.fetcher, se.epubUrl);
     const parsed = await parseEpub(epub);
     return {
       ...se,

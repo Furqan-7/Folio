@@ -1,5 +1,10 @@
 /** Downloads a file politely: identifies itself, times out, and refuses anything huge. */
-export type Fetcher = (url: string, opts?: { accept?: string }) => Promise<Buffer>;
+export type FetchOptions = {
+  accept?: string;
+  /** Cookies to send, updated with any the server sets. For sites that hand out downloads in two steps. */
+  cookies?: Map<string, string>;
+};
+export type Fetcher = (url: string, opts?: FetchOptions) => Promise<Buffer>;
 
 export class FetchError extends Error {
   constructor(
@@ -15,8 +20,10 @@ export function createFetcher(userAgent: string, maxBytes = 80 * 1024 * 1024): F
   return async (url, opts = {}) => {
     let res: Response;
     try {
+      const headers: Record<string, string> = { "user-agent": userAgent, accept: opts.accept ?? "*/*" };
+      if (opts.cookies?.size) headers.cookie = [...opts.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
       res = await fetch(url, {
-        headers: { "user-agent": userAgent, accept: opts.accept ?? "*/*" },
+        headers,
         redirect: "follow",
         signal: AbortSignal.timeout(120_000),
       });
@@ -25,6 +32,13 @@ export function createFetcher(userAgent: string, maxBytes = 80 * 1024 * 1024): F
     }
     if (!res.ok) {
       throw new FetchError(`${url} answered ${res.status}.`, res.status >= 500 || res.status === 429);
+    }
+    if (opts.cookies) {
+      for (const line of res.headers.getSetCookie()) {
+        const [pair] = line.split(";");
+        const eq = pair!.indexOf("=");
+        if (eq > 0) opts.cookies.set(pair!.slice(0, eq).trim(), pair!.slice(eq + 1).trim());
+      }
     }
     const length = Number(res.headers.get("content-length") ?? 0);
     if (length > maxBytes) throw new FetchError(`${url} is too large (${length} bytes).`, false);
